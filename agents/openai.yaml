@@ -1,4 +1,4 @@
 interface:
-  display_name: "人物替换mod制作skill"
+  display_name: "GTA6人物替换MOD制作Skill"
   short_description: "使用 Lucia 或 Jason 源码预设，把自备角色模型做成 GTA6 替换模组"
   default_prompt: "用 $gta6-character-swap-mod-maker-skill 和我提供的模型生成 GTA6 人物替换 MOD 工程，保留另一位主角。"

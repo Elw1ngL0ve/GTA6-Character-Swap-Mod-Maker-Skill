@@ -1,4 +1,4 @@
-# 人物替换mod制作skill
+# GTA6人物替换MOD制作Skill
 
 把这份 Skill 和你自己的 3D 人物模型交给 AI，指定替换 **Lucia（露西亚）** 或 **Jason（杰森）**，就能从预设生成一个 VIper 人物替换 MOD 工程。
 

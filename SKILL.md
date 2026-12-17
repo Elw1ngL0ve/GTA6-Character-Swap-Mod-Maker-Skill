@@ -3,7 +3,7 @@ name: gta6-character-swap-mod-maker-skill
 description: 用用户提供的已绑定人物模型创建 GTA6 / GTA VI 的 Lucia 或 Jason 源码替换 MOD 工程。适用于人物换皮、VIper 插件预设、GLB 或 Blender 模型适配、Classic 原生双部件移植和排查缺件、叠模、骨骼与材质问题。
 ---
 
-# 人物替换mod制作skill
+# GTA6人物替换MOD制作Skill
 
 先确定替换谁、用哪个模型、要交付到哪一步。用户只问原理或反馈故障时只做解释或诊断。所有相对路径以本文件所在目录为准。只将明确要替换的目标传给生成器，保持另一位主角和故事进度。用户没指定主角且上下文无法判断时先问。
 
