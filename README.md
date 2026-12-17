@@ -1,24 +1,24 @@
-# GTA6 人物替换 Skill
+# 人物替换mod制作skill
 
 把这份 Skill 和你自己的 3D 人物模型交给 AI，指定替换 **Lucia（露西亚）** 或 **Jason（杰森）**，就能从预设生成一个 VIper 人物替换 MOD 工程。
 
-[下载完整 Skill ZIP](https://github.com/Elw1ngL0ve/GTA6-Character-Swap-Skill/archive/refs/heads/main.zip) · [AI 入口](SKILL.md) · [Lucia 源码预设](presets/lucia) · [Jason 源码预设](presets/jason) · [常见 Bug](references/bugs.md)
+[下载完整 Skill ZIP](https://github.com/Elw1ngL0ve/GTA6-Character-Swap-Mod-Maker-Skill/archive/refs/heads/main.zip) · [AI 入口](SKILL.md) · [Lucia 源码预设](presets/lucia) · [Jason 源码预设](presets/jason) · [常见 Bug](references/bugs.md)
 
 ## 直接发给 AI
 
 下载 ZIP 并解压，把整个文件夹和模型交给能读取文件、运行本地工具的 AI。也可以直接把下面这段发给具有仓库访问能力的 AI。
 
-> 读取 https://github.com/Elw1ngL0ve/GTA6-Character-Swap-Skill 的 SKILL.md 和配套脚本。用我提供的人物模型制作 GTA6 人物替换 MOD，目标是 Lucia，保留 Jason。根据模型选择预设，处理骨骼、贴图和面数，生成独立的 MOD 工程。如果本机具备配套环境，继续编译插件。告诉我产物在哪、还需要哪些依赖。保留原游戏、存档和其他 MOD。
+> 读取 https://github.com/Elw1ngL0ve/GTA6-Character-Swap-Mod-Maker-Skill 的 SKILL.md 和配套脚本。用我提供的人物模型制作 GTA6 人物替换 MOD，目标是 Lucia，保留 Jason。根据模型选择预设，处理骨骼、贴图和面数，生成独立的 MOD 工程。如果本机具备配套环境，继续编译插件。告诉我产物在哪、还需要哪些依赖。保留原游戏、存档和其他 MOD。
 
 要替换杰森，把目标改成 **Jason，保留 Lucia**。只想要预设源码时可以先不提供模型。
 
 ### 安装到 Codex
 
 ```powershell
-git clone https://github.com/Elw1ngL0ve/GTA6-Character-Swap-Skill.git "$HOME\.codex\skills\gta6-character-swap"
+git clone https://github.com/Elw1ngL0ve/GTA6-Character-Swap-Mod-Maker-Skill.git "$HOME\.codex\skills\gta6-character-swap-mod-maker-skill"
 ```
 
-新会话里输入 `$gta6-character-swap` 和你的要求。用 ZIP 安装时，确保 `SKILL.md`、`scripts`、`templates` 和 `presets` 在同一层。
+新会话里输入 `$gta6-character-swap-mod-maker-skill` 和你的要求。用 ZIP 安装时，确保 `SKILL.md`、`scripts`、`templates` 和 `presets` 在同一层。
 
 ## 两位主角的预设
 
