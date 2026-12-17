@@ -1,0 +1,11 @@
+{
+  "target": "lucia",
+  "model_id": "0x6B13B6B43F959856",
+  "preserve": "jason",
+  "scope": "controlled_player",
+  "skeleton": "current_target",
+  "source": "avatar_lucia.glb",
+  "texture": "avatar_lucia.tex",
+  "classic_2138219": true,
+  "note": "Generic route by default. Classic is opt-in and requires its matching local payload."
+}

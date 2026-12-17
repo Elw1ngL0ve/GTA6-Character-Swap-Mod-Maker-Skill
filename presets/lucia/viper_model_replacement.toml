@@ -1,0 +1,12 @@
+# Standalone alternative for VIper Model Replacement. Do not combine with the Rust plugin.
+[keys]
+menu = "F8"
+
+[mod]
+enabled = true
+remember = false
+from = "lucia"
+to = "glb:avatar_lucia.glb"
+native_mesh = true
+native_multi = true
+body_target = "off"

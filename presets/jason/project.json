@@ -1,0 +1,11 @@
+{
+  "target": "jason",
+  "model_id": "0xFBF1DAE41545B75D",
+  "preserve": "lucia",
+  "scope": "controlled_player",
+  "skeleton": "current_target",
+  "source": "avatar_jason.glb",
+  "texture": "avatar_jason.tex",
+  "classic_2138219": false,
+  "note": "Use the current Jason skeleton and palettes. Do not inherit Lucia body slots, restoration DLL or deformation tables."
+}

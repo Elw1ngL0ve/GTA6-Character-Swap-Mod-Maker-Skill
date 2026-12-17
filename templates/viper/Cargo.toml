@@ -1,0 +1,24 @@
+[package]
+name = "avatar_TARGET"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+viper = { git = "https://github.com/viper-community/viper", rev = "fc22627062576d0d5efd2ab5049f503db78f516b" }
+viper-rt = { git = "https://github.com/viper-community/viper", rev = "fc22627062576d0d5efd2ab5049f503db78f516b" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+opt-level = 3
+strip = true
