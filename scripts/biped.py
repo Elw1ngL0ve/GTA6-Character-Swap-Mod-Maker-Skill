@@ -8,6 +8,7 @@ import subprocess
 
 import numpy as np
 from native import check
+from avatar import extraction_command
 from retarget import atlas, aliases, norm, unit, four
 
 HERE = Path(__file__).resolve().parent
@@ -127,8 +128,7 @@ def convert(args,work):
     work.mkdir()
     settings = work/"settings.json"
     settings.write_text(json.dumps(cfg),"utf8")
-    command = [str(args.blender.resolve(strict=True)),"-b","-t","1","--factory-startup","--disable-autoexec",
-               "--python-exit-code","1","--python",str(HERE/"extract.py"),"--",str(source),str(work),"prepare",str(settings)]
+    command = extraction_command(args.blender, args.bpy_python, source, work, "prepare")
     env = {k:v for k,v in os.environ.items() if k not in ("PYTHONPATH","BLENDER_USER_SCRIPTS")}
     with (work/"blender.log").open("xb") as log:
         proc = subprocess.run(command,cwd=work,env=env,stdout=log,stderr=subprocess.STDOUT)

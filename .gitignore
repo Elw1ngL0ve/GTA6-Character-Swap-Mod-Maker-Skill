@@ -17,6 +17,8 @@ local/
 *.viper
 *.tex
 *.pack
+*.tiles
+*.wear
 *.dll
 *.exe
 *.npz

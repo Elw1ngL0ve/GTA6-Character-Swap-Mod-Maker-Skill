@@ -1,42 +1,33 @@
 ---
 name: gta6-character-swap-mod-maker-skill
-description: 用用户提供的已绑定人物模型创建 GTA6 / GTA VI 的 Lucia 或 Jason 源码替换 MOD 工程。适用于人物换皮、VIper 插件预设、GLB 或 Blender 模型适配、Classic 原生双部件移植和排查缺件、叠模、骨骼与材质问题。
+description: 用自备人物模型制作或维护 GTA6（GTA VI）人物替换 MOD。支持 Lucia 和 Jason 的 VIper 工程，按 Tifa 的做法处理三档网格、原生蒙皮、表情、发束、换装、镜头、VODKA 配套构建与排障。
 ---
 
 # GTA6人物替换MOD制作Skill
 
-先确定替换谁、用哪个模型、要交付到哪一步。用户只问原理或反馈故障时只做解释或诊断。所有相对路径以本文件所在目录为准。只将明确要替换的目标传给生成器，保持另一位主角和故事进度。用户没指定主角且上下文无法判断时先问。
+从用户指定的模型、目标人物和交付物开始。已有工程就从受影响的步骤接续。修改一套衣服时保留脸和发丝编号，修镜头时保留身体和手臂，改安装器时复用未变的模型。只处理明确指定的主角。目标无法从上下文确定时再问。
 
-## 选择一条路径
+## 先选入口
 
-| 现有条件 | 操作 |
-| --- | --- |
-| 要源码起点，模型未就绪 | `python scripts/create.py jason out/jason` 生成工程骨架，说明还需要模型和贴图 |
-| 单个已绑定 GLB，单三角面图元、UV0、已烘焙单图集 | `python scripts/create.py lucia out/lucia --model "hero.glb"`。颜色未嵌入时加 `--texture "base.png"` 或 `--texture "hero.tex"` |
-| BLEND、FBX、glTF、VRM、多材质 GLB | 用下方 Blender 流程，按需求选择一个服装、一个绑定骨架 |
-| 已有特定 Classic 源码及匹配模板，需要 Lucia 专用三档、同伴与高级材质 | 读 [Classic 接入](references/native.md)、[模板构建](references/runtime.md) 与 [模型适配](references/models.md)。只对 Lucia 用 `scripts/avatar.py prepare`，不把模板换个 ID 给 Jason |
-| 画面异常 | 先识别正在用的插件，再读 [通用排障](references/generic.md) 或 [Classic 故障记录](references/bugs.md) |
+| 手里的输入和任务 | 从哪里开始 | 能交付什么 |
+| --- | --- | --- |
+| 自备模型替换 Lucia 或 Jason，或只要源码 | [通用工程](references/generic.md) | `scripts/create.py` 生成单主控 VIper 工程和备选 TOML。两个入口选一个 |
+| 要做类似 Tifa 的完整 Lucia 角色，有兼容的 Classic 高清骨架参考 | [资产制作](references/models.md) → [原生接入](references/native.md) | `scripts/avatar.py classic` 生成三档资产和顶点对应表。完整运行时需要配套源码 |
+| 维护已有 Tifa 或移植其功能 | [动作与发束](references/animation.md)、[共用素体换装](references/wardrobe.md)、[构建与交付](references/runtime.md) | 按用户指定范围更新原工程 |
+| 有日志、截图或具体缺陷 | [按症状定位](references/bugs.md) | 从最后一次有效绑定或失败步骤定位到代码与输入，明确的纠错直接处理 |
 
-## 源文件预设
+Lucia 预设在 [presets/lucia](presets/lucia)，Jason 在 [presets/jason](presets/jason)。通用插件只跟踪主控。Jason 使用自己的骨架和部件，制作同伴或完整换装需要另取其配装、骨表和材质数据。下文的手脚双部件、发型编号和服装布局来自 Lucia。
 
-`presets/lucia` 对应 `0x6B13B6B43F959856`。`presets/jason` 对应 `0xFBF1DAE41545B75D`。每个目录都有 `project.json`、`target.rs` 和独立的 `viper_model_replacement.toml`。通用 Rust 入口在 `templates/viper/src/lib.rs`。使用目标主控的实时原生骨架与部件骨表，不内置原版网格。不要将 Lucia 的固定槽位、外观恢复、表情索引或手臂数据应用到 Jason。
+## 做一个完整角色
 
-## Blender 流程
+1. **清点和选装。** 从用户提供的源文件选定一具人形骨架、一套连续可见的身体和初始服装。复杂模型先 `inspect`，按对象名、材质名和关节名填设置。保留原件，禁用素材脚本。只有图片时说明还缺什么三维数据。
+2. **固定静置造型。** 在米制 Y-up 空间对齐肩、肘、腕、骨盆、膝、踝。绑定主骨，按同一区域的原生表面传递动作权重。先处理接缝和遮挡，再做 UV、材质和分档。输出物按[资产制作](references/models.md)选择。
+3. **接入游戏。** 让游戏继续控制角色、剧情和动作。认准实体和当次配装，按整面骨权重选择承载部件。材质、几何与可见性只对该实例成对发布，失效时恢复。见[原生接入](references/native.md)。
+4. **按需求增加表现。** 用各档顶点对应表重建表情、头发和视角遮罩。需要多套衣服时固定头脸和发型，复用一套身体，仅保存每套衣服的可见区域和新增面。见[动作与发束](references/animation.md)和[换装](references/wardrobe.md)。
+5. **交付到指定阶段。** 源码、离线资产、插件、配套宿主、安装包、本机安装和对外发布分别记录。按[构建与交付](references/runtime.md)增量构建。仅在要求安装、启动、实机观察或发布时执行相应操作。保留原游戏、存档、个人设置、其他角色和未提交修改。
 
-仅处理用户提供或有权使用的素材。保留目录结构，禁用随模型提供的脚本。模型需要已绑定的人形骨架、合理的米制比例、静置姿势、有效 UV 与权重。OBJ 缺少骨架时先在单独工程绑定。VRM 依赖 glTF 兼容性。
+## 继续上次的工作
 
-```powershell
-# 把以下路径换成用户机器上的真实路径。输出目录必须未占用
-$blender = "C:\Program Files\Blender Foundation\Blender 4.5\blender.exe"
-$model = "C:\Models\hero.fbx"
-python scripts/avatar.py --blender "$blender" inspect "$model" out/scan
-python scripts/create.py jason out/jason --model "$model" --blender "$blender" --settings out/scan/settings.example.json --faces 9000
-```
+记录目标、实际入口、所用骨架、生成物路径、已完成的最后一步和下一步依赖。优先复用已有的 `project.json`、`report.json` 和构建清单。顶点顺序改变就重建引用这些编号的表。只改配色时复用几何和编号，只改一件衣服时保留其他套装。失败后只处理受影响的部分。交付时区分源码实现、已生成的文件和实际观察到的画面。
 
-- 简单单人模型可省略清点和 `--settings`。复杂模型根据 `work/inventory.json` 编辑设置草稿，剔除替代服饰、重复皮肤和舞台。程序材质或独立遮罩先烘焙，按材质名在 `textures` 中给绝对路径。
-- `bones` 把源骨名映射到 `scripts/biped.py` 的 `NAMES`，`fold` 将辅助骨归入已有锚点，`rigid` 把小配件绑到源骨。通用版最多 23 根主体骨，手指经父链合并。默认保留输入的静置尺寸。只调整有问题的绑定或材质，不按外貌性别猜目标。
-- 输出 `work/mapping.json` 记录关节、边界和面数。`--faces` 决定通用版的简化目标，`settings.triangles` 只对 Classic 三档生效。减面时需 Node.js 与 meshoptimizer 0.25.0。生成结果中 `.tex` 与 GLB 配对使用。
-
-## 交付
-
-按 [通用工程说明](references/generic.md) 选择源码插件或已有 Model Replacement 配置。两者不要同时启用。仅当用户需要成品且已具备工具链时继续编译，明确报告生成、编译、安装、实机观察各自的状态。不要自动覆盖已有模组、启动器、存档或游戏主程序。涉及分发时只打包允许发布的产物，排除个人目录、日志、原始模型和游戏文件。
+以下文档中的 `scripts/`、`templates/`、`presets/` 相对本技能目录。`tifa/`、`build.py`、`pair.py` 和 `package_local.py` 相对另备的角色源码工程。仓库只提供制作工具、预设和操作方法。

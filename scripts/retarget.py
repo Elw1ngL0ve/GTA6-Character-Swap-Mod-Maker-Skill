@@ -111,7 +111,7 @@ def rig_map(bones, names, target, overrides, folds=None):
     return mapping, direct, origins, rotations, scales, info
 
 
-def atlas(mats, work, dest, parts, repeat, compact=False):
+def atlas(mats, work, dest, parts, repeat, compact=False, classic=None):
     low = np.zeros((len(mats),2),int)
     high = np.ones_like(low)
     for obj in parts:
@@ -130,7 +130,13 @@ def atlas(mats, work, dest, parts, repeat, compact=False):
     check(not issues, "materials need textures or baking: " + " | ".join(issues))
     check(0 < len(mats) <= 64, "first consolidate materials into 1–64 tiles")
     size = 4096
-    step = size // math.ceil(math.sqrt(len(mats)))
+    columns = math.ceil(math.sqrt(len(mats)))
+    if classic is not None:
+        # Keep every material inside one Classic page, including after LOD reduction.
+        columns += columns % 2
+    step = size // columns
+    if classic is not None:
+        step -= step % 2
     image = Image.new("RGBA", (size,size), (0,0,0,255))
     offsets = []
     for i,m in enumerate(mats):
@@ -145,7 +151,10 @@ def atlas(mats, work, dest, parts, repeat, compact=False):
                 tile = src.convert("RGBA")
             if m.get("alpha") is False:
                 tile.putalpha(255)
-        x, y = (i % (size//step))*step, (i//(size//step))*step
+        x, y = (i % columns)*step, (i//columns)*step
+        if classic is not None:
+            half = columns // 2
+            x, y = [(c//half)*2048 + (c%half)*step for c in (i%columns, i//columns)]
         rx, ry = spans[i]
         if rx > 1 or ry > 1:
             tile = tile.resize(((step-8)//rx,(step-8)//ry),Image.Resampling.LANCZOS)
@@ -158,6 +167,9 @@ def atlas(mats, work, dest, parts, repeat, compact=False):
         (dest/"albedo.tex").write_bytes(struct.pack("<II",2048,2048) + small.tobytes())
         return np.asarray(offsets), step-8, low, spans
     image.save(dest/"Tifa.png", compress_level=1)
+    if classic is not None:
+        classic.write_maps(mats, image, dest, offsets, step, spans)
+        return np.asarray(offsets), step-8, low, spans
     for channel,side,color in zip(PARTS[3:],[4096,2048,2048],[None,(128,128,255,255),(25,127,29,255)]):
         with (dest/channel).open("xb") as f:
             f.write(struct.pack("<II",side,side))
@@ -173,14 +185,15 @@ def four(weights):
     return indices.astype("u1"), (w/total).astype("<f4")
 
 
-def prepare(root, work, dest, opts, meshopt):
+def prepare(root, work, dest, opts, meshopt, *, classic=None):
     scene = json.loads((work/"scene.json").read_text("utf8"))
-    ref, bind = template(root, 0)
+    rig = classic.rig if classic is not None else lambda level: template(root, level)
+    ref, bind = rig(0)
     target = -bind[:,3,:3].astype(float)
     names = [x["name"] for x in ref["nodes"][:53]]
     bones = scene["bones"]
     mapping, direct, origins, rot, scale, info = rig_map(bones,names,target,opts.get("bones",{}),opts.get("fold",{}))
-    offsets, extent, low, spans = atlas(scene["materials"],work,dest,scene["objects"],opts.get("repeat",[]))
+    offsets, extent, low, spans = atlas(scene["materials"],work,dest,scene["objects"],opts.get("repeat",[]),classic=classic)
     info["empty_after_modifiers"] = scene.get("empty_after_modifiers", [])
     info["rigid"] = opts.get("rigid",{})
     info["tiles"] = [m["name"] for m in scene["materials"]]
@@ -224,6 +237,8 @@ def prepare(root, work, dest, opts, meshopt):
         _, keep, inv = np.unique(np.column_stack([keys, np.round(normals,5), np.round(uv,7)]),
                                  axis=0,return_index=True,return_inverse=True)
         selected = keys[keep]
+        if classic is not None:
+            classic.part(obj["name"], selected, corners[keep], tile_id[keep])
         data.append((pos[selected],normals[keep],uv[keep],ids[selected],w[selected]))
         triangles.append(inv.reshape(-1,3)+count)
         count += len(keep)
@@ -236,7 +251,10 @@ def prepare(root, work, dest, opts, meshopt):
     with inp.open("xb") as f:
         f.write(struct.pack("<II",len(p),len(faces)))
         p.astype("<f4").tofile(f)
-        np.column_stack([n,uv,w[:,:3]]).astype("<f4").tofile(f)
+        groups = w[:,:3] if classic is None else np.column_stack([
+            (w*np.isin(j, region)).sum(axis=1) for region in
+            ((11,12,13,14), (19,20,21,22), (8,9,10,16,17,18))])
+        np.column_stack([n,uv,groups]).astype("<f4").tofile(f)
         faces.astype("<u4").tofile(f)
     subprocess.run(["node", str(Path(__file__).with_name("simplify.cjs")),str(meshopt.resolve()),
                     str(inp),str(work/"indices-"),*map(str,budgets)], check=True)
@@ -250,6 +268,12 @@ def prepare(root, work, dest, opts, meshopt):
             joint = np.where(ids<23,ids,np.where(ids<38,10,18))
             np.add.at(small,(np.arange(len(used))[:,None],joint),weights)
             ids,weights = four(small)
-        write_glb(dest/name, [p[used],n[used],uv[used],ids,weights],idx.reshape(-1,3),*template(root,level))
+        faces = idx.reshape(-1,3)
+        data = [p[used],n[used],uv[used],ids,weights]
+        if classic is not None:
+            classic.check_pages(data[2], faces)
+        counts = write_glb(dest/name, data, faces, *rig(level))
+        if classic is not None:
+            classic.level(level, used, counts, dest/name)
     (dest/"trial.txt").write_bytes(b"1 1 2138219\r\n")
     return info

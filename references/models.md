@@ -1,47 +1,81 @@
-# 自备人物模型的输入和适配
+# 从源模型到三档资产
 
-用于将新人物适配到 Lucia。现有 Tifa 的运行时路径见[原生加载](native.md)，接入新版宿主前看[旧模板与新版差异](runtime.md)。下列步骤按任务选用，不在用户只问原理或反馈问题时转换模型。
+在技能目录操作。制作普通单主控插件直接用[通用工程](generic.md)。下文的三档输出用于能改读取器和运行时的 Lucia 工程。Tifa 的 Classic 主模型是已经定型的资产。维护它的服装或发束时直接沿用现有主模型。
 
-## 环境
+## 选定模型
 
-通用路线先读 [SKILL.md](../SKILL.md)。本页的三档与固定数值只针对 Classic 模板。仅当已有 V31.3.1 的 payload 时，才使用 avatar.py prepare。设置 AVATAR_BASE 指向含 Files/Models 和 Source/Wardrobe 的目录。技能不含游戏、原模型、运行时或第三方工具。
+- 保留用户提供的原件。压缩包只取模型、贴图和需要的外部缓冲，保留相对路径，拒绝越界条目和链接。使用可信 Blender 4.5 后台进程或装有 bpy 4.5、NumPy 的独立 Python。导入时关闭自动脚本。
+- BLEND、FBX、GLB、glTF 都按静置姿势处理，VRM 先走 glTF 兼容导入。OBJ 可清点，转换前先绑定。没有人形骨架时在工作文件中对齐目标骨架，按区域从最近的同侧表面转移权重。腋下分开胸侧和上臂，手指按指别，左右裤腿分开。未绑定的服饰先随对应身体表面蒙皮。
+- 检查现有模型里的形态键名称、活动 UV、材质、贴图、修改器和可见性。选同一骨架的身体与服饰。保留会露出的皮肤和必要的内衬。不同造型、重复身体、舞台和控制器分开处理。
 
-- 使用 Python 3.11+、NumPy、Pillow、Blender 4.5、Node 和参考 MeshoptSimplifier。换目录时用 `python -B avatar.py --base <payload> --blender <blender.exe> --meshopt <package/index.js> prepare <model> <new-dir>`。全局路径参数放在子命令前。按实际路径替换尖括号。只使用可信工具目录。
-- 仅检查模型时用 `inspect`。仅准备资产和源码时省略 `--build`。自定义编译位置用 `python -B build_guest.py <new-dir> --base <payload> --rust <工具链目录> --sysroot <MSVC标准库根> --cargo-home <离线依赖目录> --llvm-bin <LLVM-MinGW的bin>`。`--reader-only` 仅验证真实 Rust 包读取器。脚本使用新建目录，已存在时保留以前结果。
-- 仅要求脚本回归时用 `python -B test_offline.py --base <payload>`。覆盖三档原包重建、拒绝覆盖、坏索引、非有限值、零法线、越界 UV、错误关节、错误权重与跨部件冲突。
+```powershell
+# 这些路径换成本机可信工具和素材路径。每个输出目录首次创建
+$blender = 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
+$model = 'C:\Models\hero.blend'
+$rig = 'C:\Models\Classic\Tifa00_0.glb'
+python -B -X utf8 scripts/avatar.py --blender "$blender" inspect "$model" out/scan
+```
 
-## 决定输入路径
-
-- BLEND 用工厂配置和禁用自动脚本的后台 Blender 读取。查 `blender.log` 是否有驱动失效。默认仅提取同时可见且允许渲染的网格，使用静置骨架和求值后的修改器。检查 `empty_after_modifiers`，尤其是遮罩、隐藏身体和替换服装。保留一套连续的身体与衣服，剔除控制器、舞台和重复皮肤。
-- GLB、glTF、FBX 先检查单位、上下轴、正面、左右侧和静置姿势。VRM 先试 glTF 兼容导入，扩展材质和特殊骨架另行烘焙。OBJ 只能做网格清点，先补绑定。MMD 等其他格式先经用户已有的可信工具转成 GLB 或 BLEND，再进入相同流程。不要仅改后缀。
-- 无骨骼、骨骼残缺或四肢不符合人形时，先做贴合。在隔离 Blender 工程导入参考 GLB，只保留目标骨架用于对齐。按新人物肩胯、手肘、膝踝调姿，给网格绑定骨架，用相近表面转权重或自动权重起步，分区修腋下、指缝、裙摆和长发。检查肩、肘、髋、膝弯曲，清理零权重和相邻肢体错误串权。导出新文件，原件不覆盖。非人形和其他角色需要独立方案。
-
-## 逐模型设置
-
-`settings.json` 所有字段可省略。只填实际存在的名字。Windows JSON 路径可使用正斜杠。示意文件如下。
+`inspect` 不依赖 Classic。根据 `out/scan/work/inventory.json` 编辑 `out/scan/settings.example.json`，另存为 `out/settings.json`。能直接选定可见网格的简单模型可跳过清点并省略 `--settings`。使用 bpy 时把整段 `--blender "$blender"` 换成 `--bpy-python "C:\Tools\rig-py\Scripts\python.exe"`。外层 Python 需要 [requirements.txt](../requirements.txt) 中的库。
 
 ```json
 {
   "objects": ["Body", "Hair", "Jacket", "Earring"],
-  "bones": {"Pelvis_CTRL": "Hips", "SpineTop": "Spine4"},
-  "fold": {"HairRoot": "Head", "SkirtRoot": "Hips"},
+  "bones": {"Pelvis": "Hips", "Arm_L": "LeftUpperArm"},
   "rigid": {"Earring": "Head_JNT"},
-  "textures": {"JacketMaterial": "C:/AvatarInput/jacket-basecolor.png"},
-  "repeat": ["HairMaterial"],
+  "textures": {"JacketMaterial": "C:/Models/jacket-color.png"},
+  "normals": {"JacketMaterial": "C:/Models/jacket-normal.png"},
+  "specular": {"JacketMaterial": "C:/Models/jacket-spec.png"},
+  "repeat": [],
   "triangles": [96000, 13500, 7600]
 }
 ```
 
-- `objects` 是精确网格对象名。主体共享一个骨架。`rigid` 将整个小配件绑到**源骨名**，只用于没有柔性变形的小件。先确认静置世界坐标正确。
-- `bones` 将**源骨名**映射到**目标关节名**，决定静置定位点，每根目标骨只选一个锚点。自动识别标准名，以及部分 DEF、Mixamo、J_Bip 等变体。核对 `anchors`，特别留意控制骨、脊椎顺序、指节编号与左右。`fold` 将辅助骨归并到已定位的目标关节，保留原锚点。没有专门映射的子骨尝试归入最近已映射的父骨。检查 `folded`，未找到归属时停止。
-- `review.py` 依据蒙皮重心列出最近三根骨和原继承关系，输出 `weights.review.json` 和 `settings.review.json`。躯干旁的手、垂到腰间的发梢、胸前吊带和过膝裙最易误判，按骨链和动作方向改草稿。贴图空项需要填绝对路径。确认后用新目录重试。主骨缺失时先改 `bones`。
-- 脚本在米制 Y-up 空间用双肩、髋、颈估算方向和比例，再按四肢轴向近似校正静置姿势。HD 关节顺序取自已校验的 53 骨模板，中远景按同一顺序取前 23 骨，手指权重合并到相应手掌。每顶点保留四个最大影响再归一。不要将坐标再次旋转。手腕扭转、脚底高度、异常头身比需要实际复查。
-- `textures` 用**材质名**指定已烘焙的基础色 RGBA 贴图。只自动读取简单颜色或 Principled BSDF 直连输入。独立透明度、程序节点、分层材质、眼睛和发片需要将颜色与遮罩合成，再按 UV 烘焙。检查 UV 活动层、贴图颜色空间、毛边和背面。`repeat` 仅列确认可重复采样的材质，支持每轴最多四格。UDIM、镜像平铺和复杂节点须先烘焙。不要对每顶点直接取余，跨接缝三角形会被拉花。
-- 默认图集为 4096²，格间留边 4 像素。预览法线和高光仅用统一占位值。精修时按同一分区和 UV 烘焙两张 2048² 参数图，检查法线 Y 方向和通道语义，并重建整包。原项目 `live\tools\convert.py` 和 `NativeLab\launcher063\coords25.py` 只供理解通道与分区，含角色专用数据。
-- `triangles` 是三档目标面数，实际结果受网格边界影响。过密先拆掉隐藏重复面、优化发片、降低目标面数。过稀时提高下两档预算。接缝拆点后仍需满足各档 1500–90000 顶点、1–120000 三角面、位置各分量在 ±2 米内、UV 在 0–1 内、权重和与 1 相差不超过 0.002。检查简化是否产生跨部件长三角形。
+只填实际需要的条目。`objects` 是源对象名，`bones` 从源骨名指向目标关节名，`rigid` 的值为源骨名，仅用于整件随动的小饰品。贴图以源材质名为键，路径用绝对路径。`normals` 和 `specular` 仅供 `classic`，输入应已按目标着色器打包成 RGBA 数据。`triangles` 为分档目标，实际面数取决于简化结果。
 
-## 读懂输出和继续精修
+## 对齐与烘焙
 
-`report.json` 记录三档尺寸、两个承载部件的面数、锚点和归并骨等信息。手脚消失时从 `role2_role3` 和权重入手。反向重叠的双面三角形可能被 Blender 合并，发片、睫毛或裙摆缺面时查朝向和原网格。新角色保留 313 的内部文件名和日志标识，以免破坏读取接口。临时法线、高光和静态预览无法反映游戏中材质与动作的最终效果。
+1. Blender 世界位置 `(x,y,z)` 转成 `(x,z,-y)`，UV 翻转 V。脚本已做坐标变换。统一单位到米，冻结静置姿势。减面前保留未简化网格和表情基形。
+2. 用肩线和骨盆到颈部的方向确定基准，按躯干长度设整体比例，再分别对齐上臂、前臂、大腿、小腿的首尾。保留角色原有轮廓。静置肩、腕或脚底偏离时先改源姿势。`classic` 会做分段近似对齐，通用 Blender 导出保留源尺寸。
+3. 复杂节点、图层、独立透明度和多 UV 先烘焙。颜色保留透明度。法线与高光按数据通道处理。`repeat` 只列确认平铺的材质，每轴最多四格。先铺满跨格区域，避免对三角形各顶点单独取余。
+4. 同位置可拆 UV 或法线，接缝两侧保留相同蒙皮。每点取最大四项并归一。HD 保留 23 根主体骨和 30 根手指骨，MID、LOW 将指节影响归入各自手掌。按面保留所属材质区与左右肢体边界。细长发束、眼睑、嘴唇、领口和裙摆需要单独留面时，先在素材阶段分区安排预算。
 
-人物精修需要按新拓扑重建。原版表情通道为 `JawOpen`、`BlinkL`、`BlinkR`、`LookRight`、`LookUp`、`LipWide`。先保存未简化源和逐档索引对应，再重新投射形变和眼部、嘴唇、发丝、肘部、裙摆遮罩。校验每档三角面顺序和位置摘要，防止顶点数恰好相同却误用旧表。新增形变须扩展读取和测试逻辑。模板只用于绑定与接口，不要混入旧角色的脸、材质或动画位移。
+## 导出 Classic
+
+需要一份有权使用的 Classic 高清 `Tifa00_0.glb`。工具读取其固定 53 关节顺序、父子关系和纯平移逆绑定矩阵，取前 23 根构建中低档。不带入参考网格、贴图或表情。缺少参考时仍可用 [create.py](../scripts/create.py) 交付通用工程。
+
+```powershell
+# 仅在依赖缺失时准备。已有模块可用全局参数 --meshopt 指向其 index.js
+python -m pip install -r requirements.txt
+npm install --ignore-scripts --no-save --package-lock=false meshoptimizer@0.25.0
+python -B -X utf8 scripts/avatar.py --blender "$blender" classic "$model" out/hero --rig "$rig" --settings out/settings.json
+```
+
+| 相对 `out/hero` 的结果 | 后续用途 |
+| --- | --- |
+| `Models/Tifa00_0.glb`、`_1.glb`、`_2.glb` | HD、MID、LOW。文件名沿用加载约定。新角色由目标工程和清单区分 |
+| `Models/Tifa.png`、`Tifa.tex`、`TifaN.tex`、`TifaS.tex` | 预览色图、4096² 主色、2048² 法线和高光。缺少参数图时 `report.json → tiles[].defaults` 指出使用默认值的材质 |
+| `Models/Classic290.pack`、`trial.txt` | 六段整包和配置。挂载成功时优先读包。换图时同步打包和更新清单 |
+| `report.json` | `mapping.anchors`、`objects`、`tiles`、`assets.lods`、`assets.lengths`。每档记录点面数、两部件面数、边界及文件摘要 |
+| `work/surface-map.npz` | `lod0/1/2` 的第 i 行对应这一档 GLB 顶点 i。四列依次是对象序号、求值后的顶点号、面角号、材质序号。对象和材质分别查 `objects`、`tiles` |
+
+```python
+import json, numpy as np
+from pathlib import Path
+
+root = Path("out/hero")
+report = json.loads((root / "report.json").read_text("utf8"))
+with np.load(root / "work/surface-map.npz", allow_pickle=False) as mapping:
+    for q in range(3):
+        obj, vertex, loop, material = mapping[f"lod{q}"].T
+        hair_ids = np.flatnonzero(obj == report["objects"].index("Hair"))  # 换成实际对象名
+        # hair_ids 是该档发片索引，vertex[hair_ids] 用于取同一求值网格上的静置坐标
+```
+
+表只对同一求值拓扑有效。改变会增删点的修改器、焊接、简化、UV 拆点或顶点顺序时，连同依赖表一起重建。多个材质合并在同一个对象里时继续按材质和连通区域分组。
+
+## 交给运行时
+
+`classic` 输出带基础蒙皮的离线资产。单档支持 1,500–90,000 点、1–120,000 面，坐标分量在 ±2 米内，UV 在 0–1，每顶点权重和误差不超过 0.002。三角形需能由[同一部件的骨表](native.md)完整覆盖。处理报错时定位到对应档位、三角形和源网格。
+
+新包必须用自身段长、拓扑和表情、发片、视角分区接入目标源码。原版 Tifa 的 HD 点面数及专属表是固定的。直接覆盖原安装目录会导致加载被拒或错位。进入[原生接入](native.md)或按用户要求交付资产。

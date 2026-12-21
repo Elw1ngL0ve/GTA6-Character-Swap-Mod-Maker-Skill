@@ -85,25 +85,28 @@ def main():
     p.add_argument("--model",type=Path)
     p.add_argument("--texture",type=Path,help="baked base color, or a raw width/height/RGBA8 .tex")
     p.add_argument("--sdk",type=Path,help="use a compatible local VIper source tree")
-    p.add_argument("--blender",type=Path,help="use Blender extraction and the compact biped exporter")
+    tool = p.add_mutually_exclusive_group()
+    tool.add_argument("--blender",type=Path,help="use Blender extraction and the compact biped exporter")
+    tool.add_argument("--bpy-python",type=Path,help="Python interpreter with bpy 4.5 and NumPy")
     p.add_argument("--settings",type=Path,help="Blender mesh, bone and material settings")
     p.add_argument("--meshopt",type=Path,default=ROOT/"node_modules/meshoptimizer/index.js")
     p.add_argument("--faces",type=int,default=9000,help="Blender route triangle target")
     args = p.parse_args()
     out = args.out.resolve()
     require(not out.exists(), "choose an unused output directory")
-    require(not args.texture or (args.model and not args.blender), "--texture is for the direct GLB route")
-    require(not args.settings or args.blender, "use --settings with --blender")
-    require(not args.blender or args.model, "--blender needs --model")
+    convert_model = args.blender or args.bpy_python
+    require(not args.texture or (args.model and not convert_model), "--texture is for the direct GLB route")
+    require(not args.settings or convert_model, "use --settings with --blender or --bpy-python")
+    require(not convert_model or args.model, "Blender extraction needs --model")
     target = args.target
     preset = ROOT/"presets"/target
     spec = json.loads((preset/"project.json").read_text("utf8"))
     cargo = manifest(target, args.sdk)
     payload = None
-    if args.model and not args.blender:
+    if args.model and not convert_model:
         payload = asset(args.model, args.texture)
     out.mkdir(parents=True)
-    if args.blender:
+    if convert_model:
         from biped import convert
         payload = convert(args, out/"work")
     plugin = out/"plugin"

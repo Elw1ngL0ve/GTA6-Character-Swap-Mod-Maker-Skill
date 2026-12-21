@@ -1,40 +1,57 @@
-# 旧模板构建 · 自备角色的 V31.3.1 离线工具
+# 构建、安装和交付
 
-这条路线需要另备匹配的源码树和构建工具。仅在使用本技能 `scripts/` 制作新模型时阅读。此模板为 VODKA 0.7.5 独立版。维护现有 Tifa 或定位双端启动故障见[实际运行路径](native.md)和[故障记录](bugs.md)。新角色的模型、骨骼和贴图处理见[模型与绑定](models.md)。
+从用户要的产物决定执行到哪一步。已有目标原位更新，共享兼容的工具、模型、构建缓存和着色器。只保留本次需要的差异文件。安装、启动、发布和站点编辑分别按用户的指示执行。
 
-## 工具的交付边界
+## 通用 VIper 插件
+
+`scripts/create.py` 的输出按[通用工程说明](generic.md)编译。已安装兼容 Model Replacement 时也可单独用其 TOML。两种入口只启用一种。`avatar.py classic` 只产出资产，需按[原生接入](native.md)适配读取器、拓扑和角色数据后才能接入完整宿主。
+
+## 已有完整角色源码时
+
+以下命令在另备的角色源码根运行。Tifa 2.1.6 的 Windows x64 安装器同时支持 VODKA 0.8.1 和 0.9.0-rc.4。下列路径、构建标签和兼容矩阵以该工程为例。换宿主或新角色时先在原工程定义对应构建目标，使用自己的资产、插件、独立安装标识、更新源和卸载范围。
+
+| 输入 | 工程怎么使用 |
+| --- | --- |
+| `toolchain.json`、`GTA_TOOLS`、`GTA_RUST`、`GTA_CARGO_HOME` | 复用 Python 3.12、blake3、Rust GNU 及同版 MSVC 标准库、LLVM-MinGW、锁定的 Cargo 依赖和 .NET Framework 4.8 的 C# 编译器 |
+| `GTA_GAME` | 游戏根，链接阶段读取原版 `game_scarlett_master.exe`，打包阶段读取 `mods/models` 的有效模型、贴图和换装 |
+| `GTA_ENGINE`、`GTA_VODKA_SHADERS` | 对应运行库和 RC 的 `shader-replace` 根。稳定版从工程共用文件和 `tifa/Installer/stable-shaders.txt` 取差异 |
+| `config/tifa` | `viper.toml` 控制启用、质量、配置读取和运行时发布，`tifa_native.toml` 控制按键。该工程 `trial.txt` 使用 `1 1 2138219` |
+
+按输入变化选步骤。插件、链接配置、原程序或发束编译数据改变时从链接所依赖的最早变化处开始。只改宿主代码时更新对应配套源码和核心，复用没变的插件与镜像。仅更换一件服装且读取格式、衣服编号、主体与运行时均未变化时，只更新该件及受影响的打包清单。安装器自身的构建依赖以脚本为准。
 
 ```powershell
-$lab = $env:AVATAR_LAB
-$g = "$lab\launcher070\rpf289\native291"
-$base = "$g\ship313\maintenance\payload"
-$tools = (Resolve-Path ./scripts).Path
+# 在角色源码根逐行执行所需步骤。任何一步返回非零就停在该步，避免沿用旧产物
+if (-not (Test-Path -LiteralPath 'out/tool/viper-patch.exe')) {
+    python -B build.py tool
+    if ($LASTEXITCODE) { throw 'build/tool.log' }
+}
+python -B build.py tifa-plugin
+if ($LASTEXITCODE) { throw 'build/tifa-plugin.log' }
+python -B -c "from pair import pair; pair('tifa')"
+if ($LASTEXITCODE) { throw 'Tifa 配套镜像生成失败' }
+python -B build.py tifa-restore tifa
+if ($LASTEXITCODE) { throw '查看 build/tifa-restore.log 或 build/tifa.log' }
+python -B package_local.py tifa
 ```
 
-- `avatar.py prepare` 生成 `Models`、`Wardrobe` 和 `report.json`。`scripts/native.py::stage` 对 `native_mesh.rs`、`classic_reader.rs` 和 `lucia_fit.rs` 有固定源码摘要。`source version drift` 表示模板接口不匹配。保留旧模板，在工作副本中按新接口移植，不能直接把 `--base` 指向 `arm320` 或跳过摘要检查。
-- `prepare --build` 还会运行 `build_guest.py` 的 Rust 包读取步骤并在 `build\tifa_native.dll` 输出插件。该程序没有链接游戏镜像、编译宿主或完成安装。已有 `prepare` 结果需要编译时，可用 `python -B "$tools\build_guest.py" "$job\v01" --base "$base"` 直接接续，避免重复转换。
-- 输出沿用旧文件名和 `1 1 2138219` 读取约定。`native.py` 依据新包更新读取器的固定段长，并在副本中去掉旧肘部修正和 `flow26::Strands::new` 调用，保留原生骨骼蒙皮、身份与绘制保护。基础候选没有 Tifa 专用的动态表情、头发或衣摆，缺少 `FLOW` 日志符合预期。
+1. `build.py` 为角色生成静置导向和发片映射。插件与核心使用配套的 `TIFA_GUIDE348`、`TIFA_MAP348`，核心启用对应的发束求解和显示策略。插件输出 `out/tifa-plugin/tifa_native.dll`。
+2. `pair('tifa')` 使用原程序、插件和配置生成 `out/tifa/game_scarlett_master.tifa.viper`。从本次镜像取 BLAKE3 和 PE `SizeOfImage`，准备 `build/paired/tifa` 下的核心与 Restore。安装清单另使用 SHA-256 和磁盘文件长度。保持所有身份匹配逻辑。不要编辑由硬链接组成的构建目录。修改其拥有源码后重新配套。
+3. `tifa/core` 为共享基线。RC 合入 `optimized-current/layout.json` 的共享项和 `tifa/current`。恢复组件由 `tifa/Restore` 生成 `protagonist_swap.dll`，安装时映射为 `lucia-restore.dll`。它负责穿着恢复，角色网格仍由插件处理。
+4. `package_local.py tifa` 为同一镜像从共享基线编译稳定版核心，保留稳定版与 RC 的着色器差异。收集插件、工具、恢复组件、配置、Classic、共用身体及 11 件衣服，生成 `out/tifa/TifaBridge.exe` 和 `out/tifa/TifaSetup.exe`。一套安装器根据原启动器和核心匹配运行时。
+5. `package_local.py` 默认读游戏目录内的模型。若本次只要求打包离线改动，用构建侧的素材路径覆盖对应输入，其他文件仍取原素材。同步 `Installer/inputs.txt`、`Profile.cs`、`Compatibility.cs` 和打包时生成的清单。新宿主需要一起适配核心、着色器、运行库和选择逻辑。
 
-## 要求可启动版本时
+## 安装、更新和恢复
 
-1. 先按目标选择宿主。旧独立版参考 `$base\Source\BUILD.md`、`Source\Installer\Setup.cs`、`$lab\launcher070\classic290\client.py` 的 `compile_mod / link`。新宿主参照 `$g\arm320\guest.py`、`host.py`、`city\build.py` 及对应的 `Profile.cs`、`Install.cs`。历史 Python 脚本常带固定路径、身份或顶层写入，按需提取构建逻辑。
-2. 在隔离的构建目录使用匹配的参考游戏来源、启动器和授权素材。需修改的文件用独立实体副本，避免硬链接写穿。旧模板中将 `Wardrobe`、`Models`、`build\tifa_native.dll` 分别放入新副本的 `Source\Wardrobe`、`Files\Models`、`Files\Module\tifa_native.dll`。保留匹配的 `viper.toml` 和 `mods\tifa_native.toml`。
-3. 由匹配的 VIper 工具用原程序、插件、配置生成新镜像。按目标版本生成真实镜像身份，含 BLAKE3、SHA-256、PE 时间戳和 `SizeOfImage`。文件长度与内存镜像大小不能互换。旧项目用 `$lab\launcher070\imageid.exe` 和 `$g\sync313\identity.json` 的字段结构。
-4. 按镜像身份配套专用核心与 `lucia-restore.dll`。旧模板中定位 `$g\ship313\core.py`、`VODKA\crates\larp-ultrawide\src\patches.rs` 和 `Restore\src\lib.rs`。保留身份不匹配时退出、私有缓冲和成对刷新协议，使用对应版本的 shader-replace 和 LLVM-MinGW 运行库。
-5. 仅构建旧独立安装器时，先生成 `Source\Installer\locked.txt` 的组件摘要，再编译 Bridge，随后在 `inputs.txt` 中更新 Bridge、资产、文件长度和生成结果，最后编译 Setup 与卸载入口。区分 `fixed / optional / initial / template / result`。较新原位安装器另有版本适配与迁移规则，不能只改旧清单。
-6. 按用户指定目标交付。需要新角色独立安装时把显示名、父目录、数据和卸载范围与旧角色分开。已有入口维护按原入口进行。不要将不同角色、不同宿主的安装清单或回退规则混用。保护存档和缓存，不将归档或参考镜像打进对外包。
+- 定位用户实际使用的启动器。Tifa 的链路为原入口 → `TifaBridge.exe` → 匹配的 `vodka.exe` → 专用镜像。`Bridge.cs` 在游戏运行时设置 `LARP_TIFA_QA_REFRESH=1`，宿主与插件使用配套私有缓冲和刷新协议。保留原程序、归档与启动参数。
+- 安装前识别占用中的游戏和启动器，避免写入仍被使用的文件。按 `Update.cs`、`Profile.cs` 和已有安装记录区分首次安装、已知旧版和修复。保持用户配置、其他 Mod、存档及可恢复原入口的数据。语言由安装界面和游戏内提示各自选择。卸载时只恢复本次管理且仍匹配的文件。
+- 版本更新时同步插件 READY、核心构建标识、安装器和更新器版本、兼容迁移表、桥接器与成品清单。替换成功后清理本次产生的过期安装包、构建暂存和临时回滚副本。源码历史留在 Git，移除链接保留共享目标。
 
-## 从旧模板移植到 arm320 的关键差异
+## 用户要求发布成品时
 
-- `classic_topology317` 和 `classic_tiles317` 假定 Classic 图集上半区分左右两块、下半区连续。通用图集若跨区，会被 `mesh` 拒绝或出现错色。为新角色设计与其对应的 UV 布局与三图采样方案，把专属布局判断与普通 UV 有效性检查分开。
-- `restore319`、`apply319`、`arm_pose.rs`、`face_live.rs`、`flow26.rs` 及 `restore*.bin / arm*.bin / palette.bin / skin*.bin / lip*.bin / hem304.bin` 对应特定拓扑、材质区或体型。逐档重建索引与权重。首次只做基础蒙皮时隔离这些专属调用，保留双部件、材质和归属限制。
-- 复用读取格式与骨骼语义，按实际角色生成包长、配套镜像和宿主。授权范围只包含离线候选时不安装。外发另需用户明确要求，并区分程序许可与素材授权。
+将技能仓库、角色工作树和公开成品仓库分开。技能仓库只提交通用脚本、预设、模板和说明。角色发布只提供允许分发的内容，排除游戏文件、专用游戏镜像、私人源码、用户原始素材、机器路径和日志。给新角色配置独立的更新项目，避免指向 Tifa。
 
-## 仅在用户要求验证时选用
+Tifa 更新器按如下顺序识别发布物。以下名称只用于原 Tifa 成品仓库。
 
-| 用户要确认的内容 | 对应入口与证明范围 |
-| --- | --- |
-| 转换后的三档资产 | `python -B "$tools\avatar.py" verify "$job\v01\Models"` 只反映旧模板的文件、权重和包结构 |
-| 旧模板读取器 | `build_guest.py <preview> --reader-only` 只测 Rust 读取器。`--build` 已包含这一步 |
-| 旧独立安装器 | `TifaSetup.exe --verify` 检查发行目录。`--check` 的三个位置参数依次为游戏来源、干净启动器、全新目标父目录。`--install` 是写入操作，仅在要求安装时使用 |
-| 旧独立入口 | `TifaBridge.exe --check` 检查配套路径和文件。启动或游戏内动作验收另按用户要求处理 |
+1. 以最终安装器生成 `GTA6-Tifa-Setup.exe` 的字节长度和小写 SHA-256。标签格式为 `vX.Y.Z-pc`。`Installer/Update.cs` 要求同名安装器唯一，大小大于 0 且小于 256 MiB。
+2. 同版本附带 `GTA6-Tifa.json`。包含 `schema_version=1`、`platform=windows-x64`、`version`、`tag` 和 `setup`。其中 `setup.url` 为该标签下安装器的 GitHub 下载地址，`setup.size_bytes` 为字节数，`setup.sha256` 为 64 位小写十六进制。先确定安装器，再生成清单。更新器在公开发行信息不完整时读取清单。
+3. 按用户指定发布范围同步对应 Release、主页、下载链接、按键、支持版本、升级和卸载方法。区分已构建、已安装、已观察到的游戏表现。以服务返回为准，上传成功后不重新下载。

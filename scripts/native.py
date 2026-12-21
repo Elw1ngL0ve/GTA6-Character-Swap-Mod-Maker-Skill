@@ -96,7 +96,7 @@ def validate(attrs, faces, joints):
 
 
 def write_glb(path, data, faces, ref, ibm):
-    validate(data, faces, len(ibm))
+    counts = validate(data, faces, len(ibm))
     binary, views, acc = bytearray(), [], []
 
     def add(x, kind, fmt):
@@ -125,6 +125,18 @@ def write_glb(path, data, faces, ref, ibm):
         f.write(meta)
         f.write(struct.pack("<I4s", len(binary), b"BIN\0"))
         f.write(binary)
+    return counts
+
+
+def write_pack(folder, out):
+    files = [folder/name for name in PARTS]
+    lengths = [p.stat().st_size for p in files]
+    with out.open("xb") as dest:
+        dest.write(struct.pack("<8s6I", b"CLASS290", *lengths))
+        for p in files:
+            with p.open("rb") as src:
+                shutil.copyfileobj(src, dest, 1024**2)
+    return lengths
 
 
 def audit(root, folder, out=None):
@@ -148,11 +160,7 @@ def audit(root, folder, out=None):
     h = struct.pack("<8s6I", b"CLASS290", *lengths)
     pack = out if out is not None else folder/"Classic290.pack"
     if out is not None:
-        with pack.open("xb") as dest:
-            dest.write(h)
-            for p in files:
-                with p.open("rb") as src:
-                    shutil.copyfileobj(src, dest, 1024**2)
+        write_pack(folder, pack)
     with pack.open("rb") as src:
         check(src.read(32) == h, "pack header/lengths")
         for p in files:

@@ -1,63 +1,47 @@
-# Tifa Classic 怎样进入 Lucia 的原生绘制
+# 把整身角色接到 Lucia
 
-本文是早期 Tifa 工程的设计记录。仓库的通用预设采用 SDK 接口，未内置这些专用改动。下述工程目录对应历史开发树，如持有源码包，可按文件名定位。适用于 `arm320` 角色代码。下文的“原生”指沿用 Lucia 的实体、骨架、蒙皮与游戏绘制流程。替换发生在运行时。游戏仍按 Lucia 处理控制、剧情和服装状态，模型包本身不会创建新角色，也不负责改变碰撞体。
+以 Tifa 2.1.6 源码为例。`plugin` 指 `tifa/client/plugin/src`，`mesh` 指 `tifa/client/viper-main/crates/viper/src`。路径用于在已有角色工程中找实现。通用预设的 `NativePedMeshSwap::install_multi` 只覆盖[单主控基础替换](generic.md)。
 
-## 定位工程
+## 1　把新资产交给读取器
 
-```powershell
-$lab = $env:AVATAR_LAB_PARENT
-$g = "$lab\NativeLab\launcher070\rpf289\native291"
-$a = "$g\arm320"
-$plugin = "$a\client\plugin\src"
-$crates = "$a\client\viper-main\crates"
-$mesh = "$crates\viper\src"
-```
+- `viper-rt/src/classic_reader.rs` 按顺序读 8 字节 `CLASS290`、6 个小端 uint32 段长，再读 HD、MID、LOW、颜色、法线、高光。`LENGTHS` 取自本次 `report.json → assets.lengths`。磁盘纹理只含小端宽高和 RGBA8。120 字节前缀由读取器分配。
+- `plugin/lib.rs` 中的 `mount → mesh / textures` 优先使用整包，未挂载时才取对应散件。`mesh` 对 Tifa HD 固定为 78,606 点、122,834 面。移植时按新角色各档摘要、点面数、骨架和材质分区定义一组匹配条件。保留数组边界、法线有限性、关节范围、权重与 UV 限制。
+- 逐项处理 `fit324`、`weave325`、`bind_fall336`、`fibres325`、`face_live`、`view362` 和 `layers` 等引用原编号、材质区或形状的代码。基础版只启用新模型已具备的数据。为带动态表现的版本从同一档 `surface-map.npz` 生成新表。不要用补零或凑点数通过角色专用检查。
+- Classic 采样由 `atlas317.rs` 协调。`v < 0.5` 的左右两格交换，查色 UV 的 U 同步移动半幅。下半幅连续。三张图使用同一分区，同一个面不能跨区。保留 GLB 原 UV 计算切线、表情和发丝。`classic` 导出的材质格满足分区边界，但格内是什么要查新模型的 `tiles`。衣服、发丝和近镜头遮罩都要按实际分区生成。
+- 在游戏挂载目录下解析资产相对路径。`AtlasLoad` 先申请小型细节贴图，再分通道上传其余图集。流送暂拒时保留已成功通道，限次重试失败通道。实体或图集版本改变时释放旧句柄。
 
-以下用文件名指向 `$mesh`，其余位置标明目录。需要追溯原方案时看 `$g\说明.md`、`$lab\NativeLab\launcher070\classic290\说明.md`。早期 RPF9 实验改过部分衣物、网格、配装和贴图库，但头部、主色、裁剪变体和共享资源没有全部解决。单个预览完整也可能在游戏里穿回原衣。维护 Classic 走下面的运行时路径，保留原归档。
+## 2　确认实体和配装
 
-## 1. 从源模型到整身包
+`plugin/companion.rs` 和 `Closet::tick` 先识别模型 `0x6B13B6B43F959856`。主控是 Lucia 时优先主控。Jason 主控时先复用仍存活、地址和槽位一致的 Lucia，否则只接受唯一有效候选。过场只跟踪已确认的实例。其他演员、剧情主动隐藏和预渲染视频不强制覆盖。
 
-- 原素材是用户提供的 FFVII Remake Tifa Rig。`$lab\live\tools\convert.py` 从 Blender 求值结果中取 `Tifa_rig` 的 `DEF-` 变形骨、静置位置和贴图，转换到米制 Y-up。`$lab\NativeLab\source.py` 记录早期身体与衣装分组。后续 Classic 将脸、眼、眉睫、头发、身体、衣裙、护臂、手套、长袜和靴子放入每档整身网格。早期导出器不能单独重现最终版。
-- 三档 GLB 共用关节语义。高清包含 23 根主体骨和 30 根手指骨，中低档保留前 23 根，手指影响并到对应手掌。GLB 的每顶点四权重与运行时局部八权重是两个阶段。实际 Lucia 骨架还有更多骨骼。
-- 游戏目录 `mods\models\Classic290.pack` 由 `$crates\viper-rt\src\classic_reader.rs` 读取。32 字节包头含 `CLASS290` 和六个小端 u32 长度。依序为 `Tifa00_0.glb`、`Tifa00_1.glb`、`Tifa00_2.glb`、`Tifa.tex`、`TifaN.tex`、`TifaS.tex`。磁盘贴图为小端宽高加 RGBA8，颜色 4096²，法线与高光参数各 2048²。读取器给纹理补 120 字节前缀，勿写入磁盘文件。
-- `$plugin\lib.rs` 的 `mount / mesh / textures` 优先取整包，挂载失败时有散文件路径。`Tifa.png` 是配套资源，游戏取色看实际 `.tex`。改了散文件但有效包没变，画面可能完全不变。改包时连同固定段长、资源清单和依赖身份一起维护。长度相同也不能证明顶点顺序相同。
+预热模型和贴图可以提前做。发布前固定模型、实体地址、槽位、绘制处理器、骨架、配装签名和绘制版本。耗时上传后再确认仍是这套数据。配装变化时在新表中找原生部件，组件下标会随衣服变化。
 
-## 2. 启动器如何把插件带进游戏
+## 3　选择承载部件
 
-参考记录针对游戏 1.0.2.1。安装器使用 VIper 将原游戏程序、`mods\tifa_native.dll` 与 `mods\tifa_native.toml` 链接成专用 `game_scarlett_master.tifa.viper`。保留原 EXE 和 RPF。`stage` 内的中间文件名、旧安装器的独立目录布局都可能不同。
+在 `classic_lod.rs`、`classic_stream.rs`、`lucia_fit.rs` 按部件特征和流送记录找一对手脚。以下为该 Lucia 基线的顶点数 / meshlet 字数 / 骨表长度。
 
-| 入口 | 配套路径 | 查阅位置 |
-| --- | --- | --- |
-| VODKA 图形启动器 | 原入口 → `TifaBridge.exe` → 配套 `vodka.exe` → 专用镜像。此版核心 0.7.6，安装器可识别部分 0.7.x 环境 | `$a\Profile.cs`、`Install.cs`、`Bridge.cs`、`core` |
-| LarpCity | 原 `series-s.cmd` 或 `series-x.cmd` → `bin\launch.ps1` → `bin\TifaBridge.exe` → `bin\larp-tifa.exe` → 专用镜像。按 BUILD 和原核心身份选 Windows NVIDIA 1.3.1 或 1.4-rc.1 | `$a\city-auto\setup` 中的 `Compatibility.cs`、`Profile.cs`、`Bridge.cs` 与 `$a\city\src13 / src14` |
+| 部件 | HD | MID | LOW | 分配范围 |
+| --- | --- | --- | --- | --- |
+| 脚部 role 2 | 4103 / 6756 / 62 | 2794 / 3620 / 61 | 1134 / 1216 / 16 | 骨盆、下段脊柱、大腿、小腿、脚和趾 |
+| 手部 role 3 | 10440 / 19688 / 199 | 5821 / 8332 / 198 | 2365 / 2664 / 30 | 骨盆、脊柱、颈头、肩臂、手指和大腿 |
 
-- `lucia-restore.dll` 负责修复特定不完整穿着，见 `$a\Restore\src\wears.rs`。它与负责网格替换的 `tifa_native.dll` 分工不同。模组列表只出现恢复组件时，还要看实际启动镜像与插件日志。
-- `viper.toml` 的 `[mod]` 使用 `enabled=true`、`quality=0`、`qa=true`、`publish=true`。`mods\tifa_native.toml` 管按键。`mods\models\trial.txt` 为 `1 1 2138219`，依次是请求序号、启用 Classic、完整配置值。`read_trial` 接受一次后停止轮询。这里的 `qa` 和 `publish` 分别参与配置读取与运行时绘制，随意关掉会断开加载流程。
-- 桥接器给子进程设 `LARP_TIFA_QA_REFRESH=1`。核心与插件要支持相同的 `TIFA_PRIVATE_V1` 私有缓冲和 `TIFA_REFRESH_V1` 更新协议。改插件后要重新链接镜像、按新身份配套宿主和恢复组件、更新安装清单。不要仅替换 DLL 或把旧身份值抄进新版本。VODKA 端从 `core\crates\larp-gpu\src\pieces\qa_private.rs` 和 `larp-hle\src\modules\kernel.rs` 追踪。
+主控按 HD、MID、LOW 选择可用部件。同伴优先选择跨可见距离保留的 LOW 入口，再看 HD、MID。中低档始终向**同一部件**的高清字典借完整骨表，核对来源、几何和两个独立材质组。需要的字典未到齐就定向预取，限时释放临时持有。高清贴图的流送变化不应被当作同伴换了衣服。
 
-## 3. 识别本人，等原生部件到齐
+## 4　逐面分配与私有绘制
 
-1. `$plugin\lib.rs` 注册会话回调，先预热高清模型与图集。找到玩家后可以先读包，真正替换要等 Lucia 实体存在。`$plugin\companion.rs::choose_lucia` 识别模型 `0x6B13_B6B4_3F95_9856`。主控是 Lucia 时用主控。Jason 主控时先复用仍有效的地址和槽位，否则只接受唯一存活候选，多个副本并存时等待。
-2. `lucia_fit.rs::outfit_signature` 按当前绘制处理器和配装表计算签名，避免主线程与渲染表交换顺序导致误判。配装连续稳定、贴图就绪、骨架可读后再绑定。实时过场只跟踪同一已知实体或受控 Lucia，不按距离猜演员。首帧、独立剧情演员和预渲染视频没有覆盖保证。
-3. `lucia_hd_ready` 和 `classic_lod.rs` 在当次配装里找一对可用的手、脚绘制组件。它们借给整身模型两套骨骼映射和材质入口。**组件序号随衣服改变**，用下表识别原生模板，同时核对流送记录、独立着色器组和主色槽。
+1. `native_joint_ids` 将 GLB 关节名转成游戏骨 ID。`GlbToBind::fit` 依据静置点求方向和平移。`map_to_palette` 按承载部件换成局部骨表索引。保留这三种编号的映射。
+2. 对每个面取三个顶点所有非零权重的关节并集。全部属于 role 2 就交给脚部，其余须全部属于 role 3。腰胯共享关节可在两边连续。例子为骨盆和大腿能交给脚部，肩臂与大腿能交给手部。小腿和手臂出现在同一面时，回到对应服装或减面边界修正串权。
+3. `native_mesh.rs` 的 `install_multi_shared` 生成两个部件各自的顶点重排、局部权重、切线、索引和 meshlet。按部件单独预算点面和缓冲，重排时保留局部顶点回到 GLB 的映射。`private_draw.rs` 复制该实例需要的绘制和材质数据，拒绝与其他角色冲突的共享写入。
+4. 记录当前实例各部件的可见性和待恢复穿着。保留承载部件，在新模型出现前准备好[该角色的原发遮挡](animation.md)。`drw_only.rs / drw_core.rs` 成对发布几何、材质组和绘制信息。任一环节拒绝就撤销这次发布，恢复先前可见性。
+5. 用相同版本提交后续[姿势、表情和镜头](animation.md)。同一实例换装走[双部件换装](wardrobe.md)。实体、骨架或配装失效时先撤回旧绘制，再按新身份重绑。
 
-| 原生模板 | HD 识别值（顶点数 / meshlet 字数 / 骨表长度） | 允许承载的关节 |
-| --- | --- | --- |
-| 脚部模板，`role 2` | `4103 / 6756 / 62` | 骨盆、部分脊柱、大腿、小腿、脚和趾 |
-| 手部模板，`role 3` | `10440 / 19688 / 199` | 骨盆、脊柱、头颈、双臂、手指和大腿 |
+## 5　保持远近景与恢复
 
-4. HD 优先。只有 MID 时需同一组件的高清字典提供完整骨表，才可先用中景绘制。LOW 单独出现可以预取，不能直接完成首绑。`classic_stream.rs` 每轮最多临时持有四个缺失资源，约四秒后释放。`resolved` 为 HD/MID/LOW，`entries` 为 LOW/MID/HD。日志 `level` 代表游戏组件层级，`q` 代表实际选中的 Tifa 模型档，可能因回退而不同。
+| 数值 | 含义 |
+| --- | --- |
+| `req` 0 / 1、2 / 3 | 游戏请求，分别优先 HD / MID / LOW |
+| `resolved` 和 `entries` | 流送结果按 HD、MID、LOW 排列，部件绘制槽按 LOW、MID、HD 排列 |
+| `level` 和 `q` | 前者为原生部件档位，后者为替换网格档位。LOW 入口仍可承载高清角色 |
+| `LOD373` | 分开查看 `camera_m`、玩家间距 `distance`、请求数、原生命中、实际返回和两个材质入口的次数 |
 
-## 4. 把 Tifa 的面交给原生骨骼和材质
-
-1. `native_mesh.rs::NativePedMeshSwap::install_multi_shared` 通过 `native_joint_ids` 找到 Lucia 骨 ID，`GlbToBind::fit` 用静置点求轴序、正负方向和平移。模型比例与初始姿势需在资产阶段解决。`map_to_palette` 再把骨 ID 转为该部件的局部骨表索引。整身关节序号、游戏骨 ID、局部索引不能混用。
-2. `lucia_fit.rs::triangle_role` 取一个三角面三个顶点所有非零影响的并集。整面只能交给能覆盖全部关节的一个模板。跨小腿和手臂的面会被拒绝。按权重分面，不能按腰线切身体。共享关节允许腰胯连续，两边都要保留一致的绑定姿势。
-3. `native_mesh.rs` 重排局部索引，生成引擎顶点流、切线和 meshlet。`large.rs` 支持扩展私有几何，原生模板顶点数用于识别模板。此版双部件扩展路径中，脚部上限为 45,000 点 / 60,000 面，手部为 65,535 点 / 90,000 面，编码后还有缓冲布局约束。
-4. `private_draw.rs` 创建私有绘制副本，拒绝有共享冲突的材质。`hide_ped_components_keep` 备份并调整该实体的可见性，只留两个承载部件。`$plugin\braid.rs` 在允许时临时卸下已识别的原发、眉、睫，记录待恢复项。穿着变化可能被自动存档捕获，不应承诺绝无存档影响。
-5. `drw_only.rs / drw_core.rs / pre_wardrobe.rs` 把私有绘制限定到已核对的角色、组件、原绘制和材质。低档绘制请求命中正确组合时同时返回对应几何和材质。核心证据为 `NATIVE_BOUND` 后出现 `GET_COMP published=2` 和 `STREAM bound`。若 `GET_COMP refused, reverting`，前面的绑定已被撤回。
-
-## 5. 保持动作、切场景与退出
-
-- 普通肢体动作随原骨架蒙皮。`flow26.rs` 把脸、发、衣摆与手臂的局部位移叠加到同一姿势，两个部件成对更新。布局匹配时 `pose` 只传位置流，否则走完整 `apply`。提交前核对角色、绘制版本与缓冲归属，提交后恢复暂存基形，防止位移逐帧累积。
-- `face_live.rs / face_math.rs` 读取原生面部骨骼相对静置姿势的变化，映射到 Tifa 的下颌、嘴唇、眨眼、眼神和眉颊。`compact301.rs` 分开处理中低档。`contact.rs / curtain.rs / cloth304.rs` 近似身体接触、发束和裙摆。`arms.rs / arm_pose.rs` 处理静态修形、局部权重和姿势修正。详见[故障记录](bugs.md)。
-- 切人、变装、过场和流送会使旧组件失效。`Closet::tick / reload / restore` 与 `lucia_drw::check_visible` 在身份或可见性变化时撤销旧发布、按条件恢复并有限重绑。`Delete` 请求恢复原外观，`Insert` 请求重新应用。人物消失时保留剧情有意隐藏的可能，禁止强制全局显示。
+游戏回退到另一档时，按实绑档位一起取得绘制、材质组、模型档和返回标志，在同一发布版本提交。过场、换主角或卸载先停止旧姿势写入，清理私有绘制、预取持有和发束输入。只还原仍属于本次替换的部件，保留玩家之后选择的穿着。`Delete` 恢复，`Insert` 重新应用。涉及原生穿着的变动可能被自动存档记录。

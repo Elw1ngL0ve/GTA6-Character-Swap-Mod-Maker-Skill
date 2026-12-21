@@ -6,6 +6,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 
+bpy.context.preferences.filepaths.use_scripts_auto_execute = False
 source, out, mode, opts = sys.argv[sys.argv.index("--")+1:]
 source, out = Path(source), Path(out)
 opts = json.loads(Path(opts).read_text("utf-8-sig"))
