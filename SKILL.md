@@ -1,6 +1,6 @@
 ---
 name: gta6-character-swap-mod-maker-skill
-description: 用自备人物模型制作或维护 GTA6（GTA VI）人物替换 MOD。支持 Lucia 和 Jason 的 VIper 工程，按 Tifa 的做法处理三档网格、原生蒙皮、表情、发束、换装、镜头、VODKA 配套构建与排障。
+description: 制作 GTA6（GTA VI）Lucia 或 Jason 人物替换 MOD。支持 Blender 插件和 AI 实时控制场景、骨架、表情、动作和关键帧，以及 Tifa 的三档资产、原生蒙皮、发束、换装、VODKA 打包和排障。
 ---
 
 # GTA6人物替换MOD制作Skill
@@ -11,12 +11,17 @@ description: 用自备人物模型制作或维护 GTA6（GTA VI）人物替换 M
 
 | 手里的输入和任务 | 从哪里开始 | 能交付什么 |
 | --- | --- | --- |
+| 在 Blender 中看模型、让 AI 调姿、改表情、写关键帧或播放动作 | [Blender 角色动作工作台](references/blender.md) | 通过 `scripts/blender_ai.py` 操作已连接的窗口，动作可还原或保留 |
 | 自备模型替换 Lucia 或 Jason，或只要源码 | [通用工程](references/generic.md) | `scripts/create.py` 生成单主控 VIper 工程和备选 TOML。两个入口选一个 |
 | 要做类似 Tifa 的完整 Lucia 角色，有兼容的 Classic 高清骨架参考 | [资产制作](references/models.md) → [原生接入](references/native.md) | `scripts/avatar.py classic` 生成三档资产和顶点对应表。完整运行时需要配套源码 |
 | 维护已有 Tifa 或移植其功能 | [动作与发束](references/animation.md)、[共用素体换装](references/wardrobe.md)、[构建与交付](references/runtime.md) | 按用户指定范围更新原工程 |
 | 有日志、截图或具体缺陷 | [按症状定位](references/bugs.md) | 从最后一次有效绑定或失败步骤定位到代码与输入，明确的纠错直接处理 |
 
 Lucia 预设在 [presets/lucia](presets/lucia)，Jason 在 [presets/jason](presets/jason)。通用插件只跟踪主控。Jason 使用自己的骨架和部件，制作同伴或完整换装需要另取其配装、骨表和材质数据。下文的手脚双部件、发型编号和服装布局来自 Lucia。
+
+## 人看视口，AI 控制动作
+
+已有窗口时先从技能目录运行 `python -B scripts/blender_ai.py scene`，按实际骨名和对象名操作。多窗口用 `sessions` 和 `--session` 定位。连续动作优先用 `clip`，修改已有动作时用 `pose --key`，不要用新预设覆盖用户正在调整的临时动作。以命令回执说明改动，区分 Blender 预览蒙皮和游戏运行时。详见[工作台用法](references/blender.md)。
 
 ## 做一个完整角色
 

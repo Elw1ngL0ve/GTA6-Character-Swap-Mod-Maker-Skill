@@ -4,6 +4,29 @@
 
 [下载完整 Skill ZIP](https://github.com/Elw1ngL0ve/GTA6-Character-Swap-Mod-Maker-Skill/archive/refs/heads/main.zip) · [AI 工作流](SKILL.md) · [Lucia 预设](presets/lucia) · [Jason 预设](presets/jason) · [按症状排障](references/bugs.md)
 
+## 在 Blender 里看 AI 调整动作
+
+[角色动作工作台](references/blender.md)支持 Blender 4.5。你可以在侧栏预览行走、跑步、挥手、下蹲和呼吸待机，也可以让本机的 AI 直接操作当前窗口。它能读取骨架和表情、编辑关节、移动对象、写关键帧、切换视角并控制播放。临时动作可以还原或保留。
+
+从仓库根目录打开独立预览窗口，把模型路径换成自己的 GLB。
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
+& $blender --factory-startup --disable-autoexec --python "$PWD\scripts\open_studio.py" -- --chinese --connect --model 'C:\Models\hero.glb' --motion walk
+```
+
+已有 Blender 窗口时，可在仓库根目录用下面的命令将[插件目录](blender/gta6_avatar_studio)打包，再到 Blender 的插件偏好设置选择「从磁盘安装」。启用后按 **N → GTA6 → 允许 AI 控制**。
+
+```powershell
+python -m zipfile -c GTA6-Avatar-Studio.zip blender/gta6_avatar_studio
+```
+
+连接后，把下面的要求发给能运行本机命令的 AI。
+
+> 用 $gta6-character-swap-mod-maker-skill 连接我打开的 Blender。选中当前角色，播放慢速挥手，切到正面，停在抬手最高的那一帧。保留原动作。
+
+[AI 控制脚本](scripts/blender_ai.py) 使用本机 JSON 消息，无需网络服务。它直接调用 Blender 的骨架和时间轴。游戏内的原生蒙皮和发束求解仍需游戏运行时。
+
 ## 先选你要的结果
 
 | 目标 | 需要准备 | 可直接生成 |
