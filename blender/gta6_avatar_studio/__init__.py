@@ -2,7 +2,7 @@
 bl_info = {
     "name":"GTA6 Avatar Studio",
     "author":"GTA6 Character Swap Mod Maker Skill",
-    "version":(1,0,0),
+    "version":(1,1,0),
     "blender":(4,5,0),
     "location":"3D Viewport > Sidebar > GTA6",
     "description":"AI 场景控制、骨架调姿、动作与表情预览",
@@ -41,10 +41,10 @@ class GTA6_OT_connection(bpy.types.Operator):
 
 class GTA6_OT_import(bpy.types.Operator, ImportHelper):
     bl_idname = "gta6.import_glb"
-    bl_label = "导入 GLB"
+    bl_label = "导入 GLB / glTF / FBX"
     bl_options = {"REGISTER","UNDO"}
-    filename_ext = ".glb"
-    filter_glob: StringProperty(default="*.glb",options={"HIDDEN"})
+    filename_ext = ""
+    filter_glob: StringProperty(default="*.glb;*.gltf;*.fbx",options={"HIDDEN"})
 
     def execute(self, context):
         try:
@@ -136,7 +136,7 @@ class GTA6_PT_studio(bpy.types.Panel):
         try:
             rig = control.target()
         except ValueError:
-            layout.label(text="导入 GLB 或指定已有骨架")
+            layout.label(text="导入模型或指定已有骨架")
             return
         layout.label(text=f"{rig.name}  ·  {len(rig.data.bones)} 根骨骼",icon="ARMATURE_DATA")
         if rig.get("avatar_fit"):

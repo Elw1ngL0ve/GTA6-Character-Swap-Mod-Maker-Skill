@@ -9,9 +9,9 @@ import sys
 
 from native import audit, check, sha, stage
 from build_guest import LAB, BASE, SYSROOT, TOOL
+from blender_runtime import resolve_blender
 
 HERE = Path(__file__).resolve().parent
-BLENDER = Path(os.environ.get("BLENDER", shutil.which("blender") or LAB/"blender.exe"))
 MESHOPT = Path(os.environ.get("MESHOPT", HERE.parent/"node_modules/meshoptimizer/index.js"))
 
 
@@ -25,8 +25,8 @@ def extraction_command(blender, bpy_python, source, work, mode):
     if bpy_python:
         cmd = [bpy_python.resolve(strict=True), "-I", "-B", script]
     else:
-        check(blender and blender.is_file(), "locate Blender 4.5 with --blender or use --bpy-python")
-        cmd = [blender.resolve(), "-b", "-t", "1", "--factory-startup", "--disable-autoexec",
+        binary = resolve_blender(blender, fallback=LAB/"blender.exe")
+        cmd = [binary, "-b", "-t", "1", "--factory-startup", "--disable-autoexec",
                "--python-exit-code", "1", "--python", script]
     return [*cmd, "--", source, work, mode, work/"settings.json"]
 
@@ -35,8 +35,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base",type=Path,default=BASE,help="313.1 payload containing Files/Models and Source")
     tool = parser.add_mutually_exclusive_group()
-    tool.add_argument("--blender",type=Path,default=BLENDER)
-    tool.add_argument("--bpy-python", type=Path, help="Python interpreter with bpy 4.5 and NumPy")
+    tool.add_argument("--blender", type=Path, help="Blender executable or auto (default)")
+    tool.add_argument("--bpy-python", type=Path, help="Python with matching bpy (4.5 LTS or 5.x) and NumPy")
     parser.add_argument("--meshopt",type=Path,default=MESHOPT,help="trusted local meshoptimizer CommonJS entry point")
     commands = parser.add_subparsers(dest="mode",required=True)
     commands.add_parser("doctor")
@@ -55,8 +55,14 @@ def main():
     args = parser.parse_args()
     base = args.base.resolve()
     if args.mode == "doctor":
-        from PIL import Image
-        items = {"blender":args.blender, "meshoptimizer":args.meshopt, "node":shutil.which("node"),
+        if args.bpy_python:
+            print("OK" if args.bpy_python.is_file() else "MISSING", "bpy-python", args.bpy_python)
+        else:
+            try:
+                print("OK blender", resolve_blender(args.blender, fallback=LAB/"blender.exe"))
+            except ValueError as exc:
+                print("MISSING blender", exc)
+        items = {"meshoptimizer":args.meshopt, "node":shutil.which("node"),
                  "template":base/"Files/Models/Tifa00_0.glb", "sources":base/"Source/Wardrobe/plugin/Cargo.lock",
                  "cargo":TOOL/"bin/cargo.exe", "msvc_std":SYSROOT/"lib", "cargo_home":LAB/"mod-cargo",
                  "clang":LAB/"qa/gpu/llvm/bin/x86_64-w64-mingw32-clang.exe"}
@@ -95,6 +101,7 @@ def main():
     check(process.returncode == 0 and "AVATAR_EXTRACT_OK" in log, f"see {out/'blender.log'}\n"+log[-1200:])
     report = json.loads((work/"inventory.json").read_text("utf8"))
     visible = [x for x in report["objects"] if x["visible"] and x["render"]]
+    print("Blender", report["blender"], report["importer"])
     print("Inventory",work/"inventory.json","rigs",len(report["rigs"]),"visible",len(visible),
           "triangles",sum(x["triangles"] for x in visible),"images",len(report["images"]))
     if args.mode == "inspect":

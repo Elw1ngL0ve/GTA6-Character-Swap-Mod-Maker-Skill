@@ -4,13 +4,13 @@
 
 ## 选定模型
 
-- 保留用户提供的原件。压缩包只取模型、贴图和需要的外部缓冲，保留相对路径，拒绝越界条目和链接。使用可信 Blender 4.5 后台进程或装有 bpy 4.5、NumPy 的独立 Python。导入时关闭自动脚本。
+- 保留用户提供的原件。压缩包只取模型、贴图和需要的外部缓冲，保留相对路径，拒绝越界条目和链接。用可信的 [Blender 4.5 LTS 至 5.3](blender.md) 后台进程，或装有匹配版 bpy 和 NumPy 的独立 Python。导入时关闭自动脚本。
 - BLEND、FBX、GLB、glTF 都按静置姿势处理，VRM 先走 glTF 兼容导入。OBJ 可清点，转换前先绑定。没有人形骨架时在工作文件中对齐目标骨架，按区域从最近的同侧表面转移权重。腋下分开胸侧和上臂，手指按指别，左右裤腿分开。未绑定的服饰先随对应身体表面蒙皮。
 - 检查现有模型里的形态键名称、活动 UV、材质、贴图、修改器和可见性。选同一骨架的身体与服饰。保留会露出的皮肤和必要的内衬。不同造型、重复身体、舞台和控制器分开处理。
 
 ```powershell
 # 这些路径换成本机可信工具和素材路径。每个输出目录首次创建
-$blender = 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
+$blender = 'auto'  # 或填指定版本的 Blender 可执行文件路径
 $model = 'C:\Models\hero.blend'
 $rig = 'C:\Models\Classic\Tifa00_0.glb'
 python -B -X utf8 scripts/avatar.py --blender "$blender" inspect "$model" out/scan

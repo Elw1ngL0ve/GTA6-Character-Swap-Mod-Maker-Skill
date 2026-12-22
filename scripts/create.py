@@ -86,8 +86,8 @@ def main():
     p.add_argument("--texture",type=Path,help="baked base color, or a raw width/height/RGBA8 .tex")
     p.add_argument("--sdk",type=Path,help="use a compatible local VIper source tree")
     tool = p.add_mutually_exclusive_group()
-    tool.add_argument("--blender",type=Path,help="use Blender extraction and the compact biped exporter")
-    tool.add_argument("--bpy-python",type=Path,help="Python interpreter with bpy 4.5 and NumPy")
+    tool.add_argument("--blender",type=Path,help="use Blender extraction with an executable path or auto")
+    tool.add_argument("--bpy-python",type=Path,help="Python with matching bpy (4.5 LTS or 5.x) and NumPy")
     p.add_argument("--settings",type=Path,help="Blender mesh, bone and material settings")
     p.add_argument("--meshopt",type=Path,default=ROOT/"node_modules/meshoptimizer/index.js")
     p.add_argument("--faces",type=int,default=9000,help="Blender route triangle target")
@@ -105,6 +105,9 @@ def main():
     payload = None
     if args.model and not convert_model:
         payload = asset(args.model, args.texture)
+    if args.blender:
+        from blender_runtime import resolve_blender
+        args.blender = resolve_blender(args.blender)
     out.mkdir(parents=True)
     if convert_model:
         from biped import convert

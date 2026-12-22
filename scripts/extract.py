@@ -1,4 +1,4 @@
-"""Run via Blender 4.5 in a fresh process with --disable-autoexec, never in an open user scene."""
+"""Run in an isolated Blender 4.5 LTS / 5.x process, never in an open user scene."""
 import json
 import sys
 from pathlib import Path
@@ -6,28 +6,31 @@ from pathlib import Path
 import bpy
 import numpy as np
 
+# The standalone bpy interpreter uses -I. Import only the shared IO helper, not the UI.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender/gta6_avatar_studio"))
+try:
+    from model_io import import_model, material_tree
+finally:
+    sys.path.pop(0)
+
 bpy.context.preferences.filepaths.use_scripts_auto_execute = False
 source, out, mode, opts = sys.argv[sys.argv.index("--")+1:]
 source, out = Path(source), Path(out)
 opts = json.loads(Path(opts).read_text("utf-8-sig"))
 ext = source.suffix.lower()
 if ext == ".blend":
-    bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
+    importer = "wm.open_mainfile"
+    if "FINISHED" not in bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False):
+        raise RuntimeError(f"Blender {bpy.app.version_string}: could not open {source.name}")
 else:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    if ext in (".glb", ".gltf", ".vrm"):
-        bpy.ops.import_scene.gltf(filepath=str(source), import_pack_images=True, bone_heuristic="BLENDER")
-    elif ext == ".fbx":
-        bpy.ops.import_scene.fbx(filepath=str(source), use_anim=False)
-    elif ext == ".obj":
-        bpy.ops.wm.obj_import(filepath=str(source))
-    else:
-        raise ValueError("unsupported model format")
+    importer = import_model(source)
 
 scene = bpy.context.scene
 rigs = [r for r in scene.objects if r.type == "ARMATURE"]
 meshes = [o for o in scene.objects if o.type == "MESH"]
-report = dict(rigs={r.name: [b.name for b in r.data.bones] for r in rigs}, objects=[],
+report = dict(blender=bpy.app.version_string, importer=importer,
+              rigs={r.name: [b.name for b in r.data.bones] for r in rigs}, objects=[],
               images=[dict(name=i.name, packed=bool(i.packed_file), file=Path(i.filepath).name)
                       for i in bpy.data.images if i.source == "FILE"])
 
@@ -58,10 +61,11 @@ def texture(mat, index):
     if opts.get("textures", {}).get(mat.name):
         record["override"] = opts["textures"][mat.name]
         return record
-    if not mat.use_nodes:
+    tree = material_tree(mat)
+    if tree is None:
         record["color"] = list(mat.diffuse_color)
         return record
-    node = next((n for n in mat.node_tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
+    node = next((n for n in tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
     shader = node.inputs["Surface"].links[0].from_node if node and node.inputs["Surface"].links else None
     if not shader or shader.type != "BSDF_PRINCIPLED":
         return dict(**record, issue="bake custom shader or supply a texture")
@@ -145,10 +149,13 @@ def extract():
                 global_ids[k] = materials[mat]
             fn = f"part-{len(manifest['objects'])}.npz"
             manifest["objects"].append(dict(file=fn, name=obj.name))
+            uv = np.empty((len(m.loops), 2), dtype="<f4")
+            m.uv_layers.active.uv.foreach_get("vector", uv.ravel())
+            uv[:, 1] = 1.0 - uv[:, 1]
             np.savez(out/fn, p=p, influences=np.asarray(influences,"<f4"),
                      vi=np.asarray([l.vertex_index for l in m.loops],"<i4"),
                      n=np.asarray([xyz((N @ c.vector).normalized()) for c in m.corner_normals],"<f4"),
-                     uv=np.asarray([(t.uv.x, 1-t.uv.y) for t in m.uv_layers.active.data],"<f4"),
+                     uv=uv,
                      loops=loops, mat=np.asarray([global_ids[k] for k in mats],"<i4"))
         finally:
             evaluated.to_mesh_clear()

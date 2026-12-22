@@ -1,13 +1,20 @@
 """Blender main-thread command implementations. No code evaluation or shell access."""
+from contextlib import nullcontext
 import math
 from pathlib import Path
 import bpy
 from mathutils import Vector, Euler, Quaternion, Matrix
+from . import bl_info
+from .model_io import import_model, material_tree
 from .motion import MOTIONS, humanoid, samples
 from .classic import prepared
 
 _preview = None
 status = ""
+
+
+def versions():
+    return {"blender":bpy.app.version_string, "studio":".".join(map(str, bl_info["version"]))}
 
 
 def need(test, message):
@@ -121,11 +128,14 @@ def focus(o, direction="three", bones=None, texture=False):
 def load(path, rest_fit=None):
     need(bpy.context.mode == "OBJECT", "导入前请回到物体模式")
     path = Path(path).expanduser()
-    need(path.is_absolute() and path.suffix.lower()==".glb" and path.is_file(), "请选择存在的本地 GLB 文件")
+    ext = path.suffix.lower()
+    need(path.is_absolute() and ext in {".glb",".gltf",".fbx"} and path.is_file(),
+         "请选择存在的本地 GLB、glTF 或 FBX 文件")
+    need(not rest_fit or ext == ".glb", "静置修形需要匹配的 Classic 高清 GLB")
     existing = {o.as_pointer() for o in bpy.data.objects}
-    with prepared(path,rest_fit) as (source,classic):
-        outcome = bpy.ops.import_scene.gltf(filepath=str(source), import_pack_images=True, bone_heuristic="BLENDER")
-    need("FINISHED" in outcome, "GLB 导入失败")
+    model = prepared(path,rest_fit) if ext == ".glb" else nullcontext((path,False))
+    with model as (source,classic):
+        importer = import_model(source)
     new = [o for o in bpy.context.view_layer.objects if o.as_pointer() not in existing]
     rigs = [o for o in new if o.type == "ARMATURE"]
     for o in new:
@@ -137,18 +147,19 @@ def load(path, rest_fit=None):
                     mod.use_deform_preserve_volume = True
             o["avatar_preview"] = "Classic · 静置修形及预览蒙皮" if rest_fit else "Classic · 预览蒙皮"
         for slot in o.material_slots:
-            mat = slot.material
-            if mat and mat.use_nodes:
-                image = next((v for v in mat.node_tree.nodes if v.type=="TEX_IMAGE" and v.image), None)
+            tree = material_tree(slot.material)
+            if tree is not None:
+                image = next((v for v in tree.nodes if v.type=="TEX_IMAGE" and v.image), None)
                 if image:
-                    mat.node_tree.nodes.active = image
-    if rigs:
+                    tree.nodes.active = image
+    if len(rigs) == 1:
         if classic and rest_fit:
             rigs[0]["avatar_fit"] = True
         select(rigs[0])
         if screen() and any(a.type=="VIEW_3D" for a in screen().areas):
             focus(rigs[0],"three","off",True)
-    return {"added":[o.name for o in new],"rigs":[r.name for r in rigs],"rest_fit":bool(rest_fit)}
+    return {"added":[o.name for o in new],"rigs":[r.name for r in rigs],"rest_fit":bool(rest_fit),
+            "importer":importer, **versions()}
 
 
 def number(x, lo, hi):
@@ -233,21 +244,38 @@ def begin(rig, empty):
         if empty:
             finish(False)
         else:
+            need(rig.animation_data.action_slot == _preview["selected"],
+                 "预览动作槽已切换，请先还原或保留当前动作")
             return
     sc = bpy.context.scene
     anim = rig.animation_data_create()
     need(not anim.use_tweak_mode, "请先退出 NLA 编辑模式")
     original = anim.action
-    slot = getattr(anim, "action_slot", None)
+    slot = anim.action_slot
     temp = original.copy() if original and not empty else bpy.data.actions.new("Avatar Preview")
-    _preview = dict(rig=rig.name, temp=temp, original=original, slot=slot, scene=sc,
-                    bounds=(sc.frame_start, sc.frame_end, sc.frame_current, sc.use_preview_range),
-                    basis={b.name:(b.rotation_mode,b.matrix_basis.copy()) for b in rig.pose.bones})
-    anim.action = temp
-    if not empty and slot is not None:
-        matched = next((s for s in temp.slots if s.identifier == slot.identifier), None)
-        if matched:
-            anim.action_slot = matched
+    # A shared Action can have slots for multiple characters. Copy only the binding
+    # of this rig, and give a new preview its own slot before the first key.
+    try:
+        if not empty and slot is not None:
+            selected = next((s for s in temp.slots if s.identifier == slot.identifier), None)
+            need(selected is not None, "复制动作时找不到原骨架的动作槽")
+        else:
+            selected = temp.slots.new(rig.id_type, rig.name)
+        state = dict(rig=rig.name, temp=temp, original=original, slot=slot, selected=selected, scene=sc,
+                     bounds=(sc.frame_start, sc.frame_end, sc.frame_current, sc.use_preview_range),
+                     basis={b.name:(b.rotation_mode,b.matrix_basis.copy()) for b in rig.pose.bones})
+        anim.action = temp
+        anim.action_slot = selected
+        need(anim.action_slot == selected, "无法绑定预览动作槽")
+    except Exception:
+        if anim.action == temp:
+            anim.action = original
+            if original is not None:
+                anim.action_slot = slot
+        if temp.users == 0:
+            bpy.data.actions.remove(temp)
+        raise
+    _preview = state
     if empty:
         for b in rig.pose.bones:
             b.matrix_basis = Matrix.Identity(4)
@@ -270,7 +298,7 @@ def finish(keep):
     else:
         anim = rig.animation_data
         anim.action = data["original"]
-        if data["slot"] is not None:
+        if data["original"] is not None:
             anim.action_slot = data["slot"]
         for name,(mode,matrix) in data["basis"].items():
             b = rig.pose.bones.get(name)
@@ -347,7 +375,9 @@ def dispatch(cmd):
             if o.type=="ARMATURE":
                 row["bones"] = len(o.data.bones)
                 row["rest_fit"] = bool(o.get("avatar_fit"))
-                row["action"] = o.animation_data.action.name if o.animation_data and o.animation_data.action else None
+                anim = o.animation_data
+                row["action"] = anim.action.name if anim and anim.action else None
+                row["action_slot"] = anim.action_slot.identifier if anim and anim.action_slot else None
             if o.type=="MESH":
                 row["vertices"] = len(o.data.vertices)
                 rig = o.find_armature()
@@ -356,7 +386,7 @@ def dispatch(cmd):
                 if shapes:
                     row["shapes"] = {s.name:s.value for s in shapes.key_blocks[1:]}
             objects.append(row)
-        return dict(scene=sc.name,frame=sc.frame_current,start=sc.frame_start,end=sc.frame_end,
+        return dict(**versions(),scene=sc.name,frame=sc.frame_current,start=sc.frame_start,end=sc.frame_end,
                     fps=sc.render.fps/sc.render.fps_base,playing=playing(),objects=objects,
                     active=ctx.object.name if ctx.object else None,preview=info["rig"] if info else None)
     if op == "bones":

@@ -55,14 +55,19 @@ def request(payload, session=None, timeout=12):
 
 
 def command():
+    from open_studio import add_options, launch
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--session", help="ID from sessions (required for multiple active windows)")
     parser.add_argument("--timeout", type=float, default=12)
     sub = parser.add_subparsers(dest="op", required=True)
     for name in ("sessions", "scene", "play", "pause", "restore", "keep"):
         sub.add_parser(name)
+    p = sub.add_parser("open", help="start a separate Blender studio window")
+    p.add_argument("--blender", type=Path, help="Blender executable or auto (default)")
+    add_options(p)
     p = sub.add_parser("load")
-    p.add_argument("path", type=Path, help="local .glb file")
+    p.add_argument("path", type=Path, help="local GLB, glTF or FBX file")
     p.add_argument("--rest-fit",type=Path,help="matching Classic HD rest table")
     sub.add_parser("frame").add_argument("frame", type=int)
     sub.add_parser("select").add_argument("object")
@@ -102,6 +107,11 @@ def command():
         raise ValueError("timeout must be between .5 and 180 seconds")
     if a["op"] == "sessions":
         return list(sessions())
+    if a["op"] == "open":
+        if session:
+            raise ValueError("open starts a new window. Use load for an existing session.")
+        a.pop("op")
+        return launch(**a)
     if a["op"] == "send":
         raw = sys.stdin.buffer.read() if a["file"] == "-" else Path(a["file"]).read_bytes()
         a = json.loads(raw.decode("utf-8-sig"))

@@ -14,7 +14,7 @@ python -B scripts/create.py lucia out/lucia-source
 python -B scripts/create.py lucia out/lucia --model 'C:\Models\hero.glb' --texture 'C:\Models\color.png'
 
 # BLEND、FBX、glTF、VRM、多网格或需要减面
-$blender = 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
+$blender = 'auto'  # 或填 Blender 4.5 LTS / 5.x 可执行文件路径
 python -B -X utf8 scripts/create.py jason out/jason --model 'C:\Models\hero.fbx' --blender "$blender" --faces 9000
 ```
 

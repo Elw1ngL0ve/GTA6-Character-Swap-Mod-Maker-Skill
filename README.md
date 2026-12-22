@@ -6,14 +6,21 @@
 
 ## 在 Blender 里看 AI 调整动作
 
-[角色动作工作台](references/blender.md)支持 Blender 4.5。你可以在侧栏预览行走、跑步、挥手、下蹲和呼吸待机，也可以让本机的 AI 直接操作当前窗口。它能读取骨架和表情、编辑关节、移动对象、写关键帧、切换视角并控制播放。临时动作可以还原或保留。
+[角色动作工作台 1.1](references/blender.md) 和模型转换工具面向 **Blender 4.5 LTS、5.0、5.1、5.2 LTS 和 5.3**。4.5 是插件最低版本，已安装 5.x 可以直接用。5.x 按官方 API 适配，尚未逐版实测。
 
-从仓库根目录打开独立预览窗口，把模型路径换成自己的 GLB。
+在侧栏导入 **GLB、glTF 或 FBX**，预览行走、跑步、挥手、下蹲和呼吸待机。连接后，AI 可以读骨架与表情、调关节、写关键帧并控制视角和播放。临时动作可还原或保留。
+
+在仓库根目录用 Python 3.11+ 打开独立预览窗口。下面两种启动方式任选一种，把模型路径换成自己的。
 
 ```powershell
-$blender = 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
-& $blender --factory-startup --disable-autoexec --python "$PWD\scripts\open_studio.py" -- --chinese --connect --model 'C:\Models\hero.glb' --motion walk
+# 自动查找 Blender，使用标准库即可启动
+python -B scripts/blender_ai.py open --chinese --connect --model 'C:\Models\hero.glb' --motion walk
+
+# 多版本共存时指定其中一个，也可以指定便携版
+python -B scripts/blender_ai.py open --blender 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --chinese --connect --model 'C:\Models\hero.fbx'
 ```
+
+省略 `--connect` 就只用侧栏。`open` 返回进程号和启动路径。要定位已连接的窗口，用 `python -B scripts/blender_ai.py sessions` 查看 Blender 版本、插件版本和会话 ID。详见[版本选择与工作台用法](references/blender.md)。
 
 已有 Blender 窗口时，可在仓库根目录用下面的命令将[插件目录](blender/gta6_avatar_studio)打包，再到 Blender 的插件偏好设置选择「从磁盘安装」。启用后按 **N → GTA6 → 允许 AI 控制**。
 
@@ -33,7 +40,7 @@ python -m zipfile -c GTA6-Avatar-Studio.zip blender/gta6_avatar_studio
 | --- | --- | --- |
 | 先拿到源码框架 | 指定 Lucia 或 Jason，Python 3.11+ | 目标配置、Rust 插件工程、按键和备选 TOML |
 | 把一个自备模型换到主控身上 | 绑定好的模型和贴图，编译时另备兼容 SDK | 单主控工程、GLB、颜色图。可用自编插件或已有 Model Replacement |
-| 按 Tifa 的做法制作三档角色 | 自备模型、兼容的 Classic 高清绑定参考、Blender 4.5 或 bpy、Node | HD / MID / LOW、三张材质图、`Classic290.pack`、逐档顶点对应表和接入清单 |
+| 按 Tifa 的做法制作三档角色 | 自备模型、兼容的 Classic 高清绑定参考、Blender 或匹配的 bpy、Node | HD / MID / LOW、三张材质图、`Classic290.pack`、逐档顶点对应表和接入清单 |
 | 开发同伴、表情、动态头发、换装和完整安装器 | 上述资产及可修改的配套角色源码和宿主 | 按下方工作流移植。每个角色要重建自己的动态数据 |
 
 仓库附带工具、预设和通用插件源码。游戏、人物素材、Classic 参考模型、Tifa 专用运行时和编译成品需另备。三档导出完成后，仍要让读取器和角色代码匹配新网格，不能把新包直接覆盖到现用 Tifa 安装目录。
@@ -72,15 +79,14 @@ npm install --ignore-scripts --no-save --package-lock=false meshoptimizer@0.25.0
 # 已绑定、单网格单材质 GLB。主色已内嵌时可省略 --texture
 python -B scripts/create.py lucia out/lucia --model 'C:\Models\hero.glb' --texture 'C:\Models\hero.png'
 
-# FBX、BLEND 或多材质模型
-$blender = 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
-python -B -X utf8 scripts/create.py jason out/jason --model 'C:\Models\hero.fbx' --blender "$blender" --faces 9000
+# FBX、BLEND 或多材质模型。auto 选用本机 Blender
+python -B -X utf8 scripts/create.py jason out/jason --model 'C:\Models\hero.fbx' --blender auto --faces 9000
 
 # 生成 Lucia 三档资产，只借用参考文件的静置骨架
-python -B -X utf8 scripts/avatar.py --blender "$blender" classic 'C:\Models\hero.blend' out/hero --rig 'C:\Models\Classic\Tifa00_0.glb'
+python -B -X utf8 scripts/avatar.py classic 'C:\Models\hero.blend' out/hero --rig 'C:\Models\Classic\Tifa00_0.glb'
 ```
 
-多套衣服、复杂材质或自定义骨架先[清点并填写设置](references/models.md)。已有装好 bpy 4.5 的 Python 环境，可以把 `--blender "$blender"` 换成 `--bpy-python "C:\Tools\rig-py\Scripts\python.exe"`。三档路线可按材质提供法线与高光图，缺省通道记录在 `report.json`。
+多套衣服、复杂材质或自定义骨架先[清点并填写设置](references/models.md)。离线转换也可用 `--bpy-python "C:\Tools\rig-py\Scripts\python.exe"` 指定装有匹配版 bpy 和 NumPy 的独立解释器。三档路线可按材质提供法线与高光图，缺省通道记录在 `report.json`。
 
 ## 从模型到安装包
 

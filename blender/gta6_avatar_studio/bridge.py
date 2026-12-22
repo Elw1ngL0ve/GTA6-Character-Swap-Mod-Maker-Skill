@@ -32,7 +32,7 @@ def start():
     ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
     target = ROOT / (str(os.getpid())+"-"+uuid.uuid4().hex[:8])
     target.mkdir(mode=0o700)
-    write(target/"session.json", dict(protocol=1,id=target.name,scene=win.scene.name,
+    write(target/"session.json", dict(protocol=1,id=target.name,scene=win.scene.name,**control.versions(),
                                       file=bpy.path.basename(bpy.data.filepath) or "未保存",pid=os.getpid()))
     window_id = win.as_pointer()
     folder = target
