@@ -6,15 +6,23 @@
 
 `scripts/create.py` 的输出按[通用工程说明](generic.md)编译。已安装兼容 Model Replacement 时也可单独用其 TOML。两种入口只启用一种。`avatar.py classic` 只产出资产，需按[原生接入](native.md)适配读取器、拓扑和角色数据后才能接入完整宿主。
 
+## 升级 VODKA 时
+
+1. 确认官方稳定标签、提交和 Windows 包校验值。比较相邻上游版本，按文件合并目标角色的私有缓冲、发束与语音改动。通过源码更新共享层，保留独立角色的差异。先确定哪些构建目标也使用这层代码。
+2. 对比着色器文件名、长度和摘要。分别处理新增、替换与旧版专用文件，保持构建输入、安装清单、旧版识别及升级回滚一致。复用兼容缓存。检查 `tifa/current-assets` 中的局部覆盖是否仍匹配上游。
+3. 覆盖构建前，从旧成品记录桥接器、两种核心、插件、恢复组件和游戏镜像的摘要与长度。更新 `Compatibility.cs`、`Update.cs` 和版本清单。旧版识别、安装目录检查和回滚要使用同一组身份。区分启动器、原核心和模组运行时三个版本。
+4. 用户同时要求语音适配时，分别处理角色版和独立版。角色版核对 `TifaBridge.exe`、安装记录与语音读取能力，仅管理 `TifaMod/TifaEN.voice` 和 `TifaEN.off`。独立版通过 `tifa/voice/standalone.py` 构建配套播放器，检查暂存的压缩资源是否仍来自目标核心。音频格式和内容不变时复用原包，按要求仅更新下载器。保护未知文件。
+5. 需要确认兼容性时，在隔离目录用官方文件执行安装器 `--probe`，分别检查角色与独立语音入口。识别通过只能证明版本匹配。画面、帧率和听感需分别取得游戏内证据。
+
 ## 已有完整角色源码时
 
-以下命令在另备的角色源码根运行。Tifa 2.1.6 的 Windows x64 安装器同时支持 VODKA 0.8.1 和 0.9.0-rc.4。下列路径、构建标签和兼容矩阵以该工程为例。换宿主或新角色时先在原工程定义对应构建目标，使用自己的资产、插件、独立安装标识、更新源和卸载范围。
+以下命令在另备的角色源码根运行。Tifa 2.1.12 的 Windows x64 安装器为 VODKA 0.8.1 保留对应核心，为 0.9.0-rc.4、0.9.0 和 0.9.1 配套 0.9.1 核心。下列路径、构建标签和兼容矩阵以该工程为例。换宿主或新角色时先在原工程定义对应构建目标，使用自己的资产、插件、独立安装标识、更新源和卸载范围。
 
 | 输入 | 工程怎么使用 |
 | --- | --- |
 | `toolchain.json`、`GTA_TOOLS`、`GTA_RUST`、`GTA_CARGO_HOME` | 复用 Python 3.12、blake3、Rust GNU 及同版 MSVC 标准库、LLVM-MinGW、锁定的 Cargo 依赖和 .NET Framework 4.8 的 C# 编译器 |
 | `GTA_GAME` | 游戏根，链接阶段读取原版 `game_scarlett_master.exe`，打包阶段读取 `mods/models` 的有效模型、贴图和换装 |
-| `GTA_ENGINE`、`GTA_VODKA_SHADERS` | 对应运行库和 RC 的 `shader-replace` 根。稳定版从工程共用文件和 `tifa/Installer/stable-shaders.txt` 取差异 |
+| `GTA_ENGINE`、`GTA_VODKA_SHADERS` | 对应运行库和 0.9.1 的 `shader-replace` 根。0.8.1从工程共用文件和 `tifa/Installer/stable-shaders.txt` 取差异 |
 | `config/tifa` | `viper.toml` 控制启用、质量、配置读取和运行时发布，`tifa_native.toml` 控制按键。该工程 `trial.txt` 使用 `1 1 2138219` |
 
 按输入变化选步骤。插件、链接配置、原程序或发束编译数据改变时从链接所依赖的最早变化处开始。只改宿主代码时更新对应配套源码和核心，复用没变的插件与镜像。仅更换一件服装且读取格式、衣服编号、主体与运行时均未变化时，只更新该件及受影响的打包清单。安装器自身的构建依赖以脚本为准。
@@ -36,8 +44,8 @@ python -B package_local.py tifa
 
 1. `build.py` 为角色生成静置导向和发片映射。插件与核心使用配套的 `TIFA_GUIDE348`、`TIFA_MAP348`，核心启用对应的发束求解和显示策略。插件输出 `out/tifa-plugin/tifa_native.dll`。
 2. `pair('tifa')` 使用原程序、插件和配置生成 `out/tifa/game_scarlett_master.tifa.viper`。从本次镜像取 BLAKE3 和 PE `SizeOfImage`，准备 `build/paired/tifa` 下的核心与 Restore。安装清单另使用 SHA-256 和磁盘文件长度。保持所有身份匹配逻辑。不要编辑由硬链接组成的构建目录。修改其拥有源码后重新配套。
-3. `tifa/core` 为共享基线。RC 合入 `optimized-current/layout.json` 的共享项和 `tifa/current`。恢复组件由 `tifa/Restore` 生成 `protagonist_swap.dll`，安装时映射为 `lucia-restore.dll`。它负责穿着恢复，角色网格仍由插件处理。
-4. `package_local.py tifa` 为同一镜像从共享基线编译稳定版核心，保留稳定版与 RC 的着色器差异。收集插件、工具、恢复组件、配置、Classic、共用身体及 11 件衣服，生成 `out/tifa/TifaBridge.exe` 和 `out/tifa/TifaSetup.exe`。一套安装器根据原启动器和核心匹配运行时。
+3. `tifa/core` 为共享基线。0.9.x 合入 `optimized-current/layout.json` 的共享项和 `tifa/current`。恢复组件由 `tifa/Restore` 生成 `protagonist_swap.dll`，安装时映射为 `lucia-restore.dll`。它负责穿着恢复，角色网格仍由插件处理。
+4. `package_local.py tifa` 为同一镜像从共享基线编译 0.8.1 核心，保留两个版本的着色器差异。收集插件、工具、恢复组件、配置、Classic、共用身体及 11 件衣服，生成 `out/tifa/TifaBridge.exe` 和 `out/tifa/TifaSetup.exe`。一套安装器根据原启动器和核心匹配运行时。
 5. `package_local.py` 默认读游戏目录内的模型。若本次只要求打包离线改动，用构建侧的素材路径覆盖对应输入，其他文件仍取原素材。同步 `Installer/inputs.txt`、`Profile.cs`、`Compatibility.cs` 和打包时生成的清单。新宿主需要一起适配核心、着色器、运行库和选择逻辑。
 
 ## 安装、更新和恢复
