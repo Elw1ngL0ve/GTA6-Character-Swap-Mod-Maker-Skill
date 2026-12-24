@@ -1,6 +1,6 @@
 # GTA6人物替换MOD制作Skill
 
-用自己的 3D 人物模型制作 GTA6（GTA VI）角色替换 MOD。可以直接生成 **Lucia 或 Jason 的 VIper 工程**，也可以按 **Tifa 2.1.12** 的制作流程，把一个已绑定模型做成带三档网格、皮肤、表情、发束和多套服装的角色。
+用自己的 3D 人物模型制作 GTA6（GTA VI）角色替换 MOD。可以直接生成 **Lucia 或 Jason 的 VIper 工程**，也可以按 **Tifa 2.1.13** 的制作流程，把一个已绑定模型做成带三档网格、皮肤、表情、发束和多套服装的角色。
 
 [下载完整 Skill ZIP](https://github.com/Elw1ngL0ve/GTA6-Character-Swap-Mod-Maker-Skill/archive/refs/heads/main.zip) · [AI 工作流](SKILL.md) · [Lucia 预设](presets/lucia) · [Jason 预设](presets/jason) · [按症状排障](references/bugs.md)
 
@@ -98,7 +98,7 @@ python -B -X utf8 scripts/avatar.py classic 'C:\Models\hero.blend' out/hero --ri
 | [04　制作动作与头发](references/animation.md) | 原生手臂蒙皮、眼睑嘴型、发片导向、肩背接触、第一人称 |
 | [05　制作多套服装](references/wardrobe.md) | 固定头脸和发型，共用一套身体，分别生成衣片和可见区域，成对切换 |
 | [06　构建与交付](references/runtime.md) | 配套插件、镜像、VODKA 核心、安装器、升级和发布清单 |
-| [同伴与分档排查](references/companion.md) | 排查切换主角后模型残缺、远景骨骼错位和乘车时重复加载，附 VODKA 0.9.1 [适配流程](references/runtime.md) |
+| [同伴与分档排查](references/companion.md) | 用实测日志区分乘车破碎、超远景回原皮和切档卡顿，按实际模型和姿势骨骼定位。另见 [VODKA 适配与语音下载器更新](references/runtime.md) |
 | [按症状定位](references/bugs.md) | 模型不出现、贴图异常、衣服缺面、发圈残留、同伴消失、动作停顿 |
 
 Tifa 对应工程的按键为 `PageUp / PageDown` 循环换装、`Delete` 恢复、`Insert` 重新应用。通用源码插件提供后两项。生成资产或编译成功只说明对应步骤已完成，游戏里的动作和画面需要实机观察。

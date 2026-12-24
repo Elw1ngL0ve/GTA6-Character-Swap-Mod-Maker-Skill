@@ -30,7 +30,8 @@
 | 衣服缺前片、内衬或领口裂开 | `.wear` 的引用顺序、面序、颈口环 | 保留固定面预算，先简化外壳再生成同边界内衬，领口复制头模接缝 |
 | 换装闪回原人或选装失败 | `LAYER_SWITCH` 的 `kept_body / kept_layer` | 要求同一实例、`q=0` 和贴图就绪。准备完两部件再一起替换 |
 | 第一人称身体或手臂消失 | `VIEW362 hide_head` 与 `committed` | 只遮挡头部、头发和头饰，检查新图集是否仍用旧头部区域判断，身体和手臂保持可见 |
-| 同伴拉远或乘车消失 | `LOD373` 的 `camera_m / req / native_hd_mid_low / tifa_hd_mid_low / material_hosts` | 同时看 `SOURCE`、`STREAM bound` 和 `MID385`，按[同伴排查](companion.md)区分源表缺失、中景拒绝和重复加载 |
+| 同伴远处破碎、拖影 | `LOD373` 的 `req / native_hd_mid_low / tifa_hd_mid_low`，`SKIN381 matrices` | 请求 2 仍可能取到 MID。按[同伴排查](companion.md)核对实际上传的骨骼数量、前后帧次序和两块模型的权重 |
+| 乘车回原皮或周期性卡顿 | `player_vehicle / vehicle / camera_m / distance`，`SOURCE / RELOAD / STREAM / FAR386` | 分清源表缺失、姿势刷新、几何重建和等待资源。绘制计数全零时结合画面判断，不能单凭计数认定回原皮 |
 | 动作停顿或更新后抖动 | `POSE` 中的采样、身份检查、变形、上传与重置耗时，`RIDE342` 的拒绝计数 | 只对变化的数据提交，布局允许时走姿势流。拒绝时保留已成功的历史 |
 
 用户要求实机确认时，按改动只观察相关场景。例如镜头切换看身体和手臂是否保留，换装看头脸与发丝是否连续，远景看实际同伴的距离变化。离线数据能说明包结构和蒙皮映射，画面结论以实机观察为准。

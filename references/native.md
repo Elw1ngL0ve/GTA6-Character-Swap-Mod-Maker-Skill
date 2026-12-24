@@ -1,6 +1,6 @@
 # 把整身角色接到 Lucia
 
-以 Tifa 2.1.12 的 Classic 路径为例。`plugin` 指 `tifa/client/plugin/src`，`mesh` 指 `tifa/client/viper-main/crates/viper/src`。路径用于在已有角色工程中找实现。通用预设的 `NativePedMeshSwap::install_multi` 只覆盖[单主控基础替换](generic.md)。
+以 Tifa 2.1.13 的 Classic 路径为例。`plugin` 指 `tifa/client/plugin/src`，`mesh` 指 `tifa/client/viper-main/crates/viper/src`。路径用于在已有角色工程中找实现。通用预设的 `NativePedMeshSwap::install_multi` 只覆盖[单主控基础替换](generic.md)。
 
 ## 1　把新资产交给读取器
 
@@ -25,7 +25,7 @@
 | 脚部 role 2 | 4103 / 6756 / 62 | 2794 / 3620 / 61 | 1134 / 1216 / 16 | 骨盆、下段脊柱、大腿、小腿、脚和趾 |
 | 手部 role 3 | 10440 / 19688 / 199 | 5821 / 8332 / 198 | 2365 / 2664 / 30 | 骨盆、脊柱、颈头、肩臂、手指和大腿 |
 
-主控和同伴均按 HD、MID、LOW 选择可用部件。同伴还需核对两个承载部件的源表。中低档从同一部件的 HD 字典取几何模板。MID 在拟合后按实际骨骼 ID 重排顶点索引，并同步私有模型骨表和同伴矩阵映射。详见[同伴与分档](companion.md)。需要的字典未到齐就定向预取，限时释放临时持有。高清贴图的流送变化不应被当作同伴换了衣服。
+主控和同伴均按 HD、MID、LOW 选择可用部件。同伴还需核对两个承载部件的源表。中低档从同一部件的 HD 字典取几何模板。同伴的 MID 和 LOW 在拟合后分别按骨骼 ID 重映射顶点的局部关节索引，并同步私有模型骨表和同伴矩阵映射。绘制时还要按当前姿势上传数量限制可访问的骨骼范围。详见[同伴与分档](companion.md)。需要的字典未到齐就定向预取，限时释放临时持有。高清贴图的流送变化不应被当作同伴换了衣服。
 
 ## 4　逐面分配与私有绘制
 

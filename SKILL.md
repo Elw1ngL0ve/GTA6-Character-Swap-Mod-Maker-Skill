@@ -1,6 +1,6 @@
 ---
 name: gta6-character-swap-mod-maker-skill
-description: 制作 GTA6（GTA VI）Lucia 或 Jason 人物替换 MOD。支持 Blender 插件和 AI 实时控制场景、骨架、表情、动作和关键帧，以及 Tifa 的三档资产、原生蒙皮、发束、换装、VODKA 打包和排障。
+description: 制作 GTA6（GTA VI）Lucia 或 Jason 人物替换 MOD。支持 Blender 插件和 AI 实时控制场景、骨架、表情、动作和关键帧，以及 Tifa 的三档资产、原生蒙皮、发束、换装、VODKA 打包、同伴远景和乘车卡顿排查。
 ---
 
 # GTA6人物替换MOD制作Skill
@@ -15,7 +15,7 @@ description: 制作 GTA6（GTA VI）Lucia 或 Jason 人物替换 MOD。支持 Bl
 | 自备模型替换 Lucia 或 Jason，或只要源码 | [通用工程](references/generic.md) | `scripts/create.py` 生成单主控 VIper 工程和备选 TOML。两个入口选一个 |
 | 要做类似 Tifa 的完整 Lucia 角色，有兼容的 Classic 高清骨架参考 | [资产制作](references/models.md) → [原生接入](references/native.md) | `scripts/avatar.py classic` 生成三档资产和顶点对应表。完整运行时需要配套源码 |
 | 维护已有 Tifa 或移植其功能 | [动作与发束](references/animation.md)、[共用素体换装](references/wardrobe.md)、[构建与交付](references/runtime.md) | 按用户指定范围更新原工程 |
-| 同伴残缺、切人后退回原模型、上车卡顿或远景拉伸 | [同伴与分档排查](references/companion.md) | 对照源表、骨骼映射和重试日志，分别检查开局、切人和乘车 |
+| 同伴残缺、切人后退回原模型、上车卡顿或远景拉伸 | [同伴与分档排查](references/companion.md) | 分清绘制请求、实际模型和姿势骨骼，定位破碎、原皮和重复加载出现的阶段 |
 | 有日志、截图或具体缺陷 | [按症状定位](references/bugs.md) | 从最后一次有效绑定或失败步骤定位到代码与输入，明确的纠错直接处理 |
 
 Lucia 预设在 [presets/lucia](presets/lucia)，Jason 在 [presets/jason](presets/jason)。通用插件只跟踪主控。Jason 使用自己的骨架和部件，制作同伴或完整换装需要另取其配装、骨表和材质数据。下文的手脚双部件、发型编号和服装布局来自 Lucia。
